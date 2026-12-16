@@ -48,6 +48,8 @@ One task = one branch = one PR. Never commit to `main` directly.
 10. A page task changes only its own page folder and its own test file. Changes to layout, routes structure, theme or dependencies are a separate task.
 11. Use Mantine first. Add a new dependency only if the design document lists it or the task says so.
 12. Sample data is invented: no real names, emails, phone numbers or companies.
+13. Every fix for a test-writer testability finding has a test in the page's test file that fails if the fix is removed. List finding → test in the PR.
+    _Why: 2026-12-16 — Form Layouts: three testability fixes shipped with no test covering them; the reviewer caught it._
 
 <!-- New rules go above this line. Format:
 N. <rule>
