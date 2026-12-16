@@ -1,0 +1,55 @@
+# UI Automation Playground — project rules
+
+A public website for practicing UI test automation (Playwright and others), built by a team of AI agents.
+Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it before your first task.
+
+## Commands
+
+| Command               | What it does                                                                  |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`         | Dev server at http://localhost:5173/ui-automation-playground/                 |
+| `npm run build`       | Typecheck + production build into `dist/` (also writes `dist/404.html`)       |
+| `npm run lint`        | oxlint                                                                        |
+| `npm run typecheck`   | TypeScript, whole project                                                     |
+| `npm run check:tests` | Project rules for tests that a linter can't check (`scripts/check-tests.mjs`) |
+| `npm run test:e2e`    | Playwright against the production build (`vite preview`, port 4173)           |
+| `npm run format`      | Prettier                                                                      |
+
+## Structure
+
+- `src/routes.tsx` — the single list of pages. Router and sidebar are both built from it.
+- `src/pages/<group>/<page>/index.tsx` — one folder per page.
+- `src/layout/` — header, sidebar, theme toggle. `src/components/` — shared pieces.
+- `tests/e2e/<page>.spec.ts` — e2e tests, one file per page. `shell.spec.ts` covers the layout.
+- `.claude/agents/` — agent roles. `.claude/hooks/` — automatic checks.
+
+## How a task runs
+
+1. **page-builder** builds the page.
+2. **test-writer** writes tests for it blind (browser only, no `src/`).
+3. If test-writer reports testability findings → back to page-builder.
+4. **reviewer** reviews the branch. Blockers → fix → review again.
+5. Open a PR using `.github/pull_request_template.md` as the report.
+6. Mistakes worth remembering → **rules-keeper** adds a rule below.
+
+One task = one branch = one PR. Never commit to `main` directly.
+
+## Rules
+
+1. Every page lives in `src/pages/<group>/<page>/index.tsx` and is registered only in `src/routes.tsx`.
+2. A page's `h1` text equals its menu title in `src/routes.tsx`.
+3. No `data-testid` unless the task explicitly asks for it. Use roles, labels and visible text.
+4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR.
+5. No backend and no calls to external services. State lives in React state or `localStorage`.
+6. Everything in the repository is in English: UI text, comments, docs, commit messages.
+7. Tests never import from `src/`. _(enforced by `npm run check:tests`)_
+8. No fixed waits in tests (`waitForTimeout`). Use web-first assertions. _(enforced by `npm run check:tests`)_
+9. A task is not done until `lint`, `typecheck`, `check:tests` and `test:e2e` all pass locally.
+10. A page task changes only its own page folder and its own test file. Changes to layout, routes structure, theme or dependencies are a separate task.
+11. Use Mantine first. Add a new dependency only if the design document lists it or the task says so.
+12. Sample data is invented: no real names, emails, phone numbers or companies.
+
+<!-- New rules go above this line. Format:
+N. <rule>
+   _Why: YYYY-MM-DD — <what went wrong>_
+-->

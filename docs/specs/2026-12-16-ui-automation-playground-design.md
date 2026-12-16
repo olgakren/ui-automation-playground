@@ -1,0 +1,157 @@
+# UI Automation Playground — Design
+
+Date: 2026-12-16 · Repository: github.com/olgakren/ui-automation-playground · Site: olgakren.github.io/ui-automation-playground
+
+## 1. Why
+
+Two goals, equally important:
+
+1. **The site** — a public playground for practicing UI test automation (Playwright and others). The concept is similar to playground.bondaracademy.com: a set of pages, each one exercising a particular kind of UI element and check. Design, texts and naming are our own.
+2. **Learning multi-agent development** — the site is built by a team of AI agents with defined roles, rules that grow from mistakes, and automated checks. The project owner acts as team lead: assigns tasks, reads reports, merges.
+
+## 2. Goals / non-goals / anti-goals
+
+**Goals**
+
+- Cover every type of check available on the reference site (section 5).
+- The site is deployed online automatically after every merge to `main`.
+- Every page has its own Playwright tests in this repository (the site tests itself).
+- An agent workflow that can run several tasks in parallel.
+
+**Non-goals**
+
+- A backend, a database, or real authentication. All state lives in the browser (`localStorage`).
+- A dedicated mobile version (responsiveness only as far as the component library provides it).
+- Copying the design, texts or components of Nebular / ngx-admin.
+
+**Anti-goals (a failure even if it "works")**
+
+- A site where everything is trivially clickable by `data-testid` — then there is nothing to practice.
+- Accidental flakiness. Difficulties (delays, animations, dynamic ids) are only ever intentional and documented.
+- A broken `main`: code with failing tests must never reach the live site.
+
+## 3. Constraints
+
+- Hosting: **GitHub Pages** (static only). Base path `/ui-automation-playground/`.
+- Clean URLs (`/forms/layouts`) so tests can use `page.goto(...)`. For GitHub Pages, `index.html` is copied to `404.html` (the standard SPA technique).
+- The repository is public → no secrets, keys or personal data.
+- Everything in the repository — site UI, documentation, agent instructions, code comments — is in **English**.
+
+## 4. Approaches (A chosen)
+
+|          | Approach                                  | Pros                                                                               | Cons                                                    |
+| -------- | ----------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| **A ✅** | React + TypeScript + ready-made libraries | TypeScript already familiar from Playwright; realistic, complex DOM; fast to build | Looks different from the reference                      |
+| B        | Angular + Nebular, as in the original     | Closest to the reference                                                           | Effectively a copy; Angular is heavier to start with    |
+| C        | Everything from scratch, no libraries     | Full control over the DOM                                                          | Datepicker, tables, charts from scratch — weeks of work |
+
+**A** chosen by the project owner on 2026-12-16.
+
+## 5. Pages
+
+Left sidebar menu with groups + header (site name, light/dark theme switch, sidebar collapse button).
+
+| Group    | Page                                                     | What it exercises                                                                                                                                     |
+| -------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —        | **Dashboard**                                            | ON/OFF toggles (device cards), temperature slider, tabs, contact list, event log with search and pause                                                |
+| Forms    | **Form Layouts**                                         | 6 differently structured forms: inline, grid with radios (one option disabled), no labels (placeholders only), basic with checkbox, block, horizontal |
+| Forms    | **Datepicker**                                           | single date, date range, date with min/max                                                                                                            |
+| Overlays | **Dialog**                                               | modal with a component, with a template, returning a value, closable / not closable by Esc and backdrop click                                         |
+| Overlays | **Window**                                               | window that minimizes/expands, form inside a window                                                                                                   |
+| Overlays | **Popover**                                              | popovers on click/hover, on different sides, with a form inside                                                                                       |
+| Overlays | **Toastr**                                               | toast configurator: position, type, duration, dismiss on click, counter                                                                               |
+| Overlays | **Tooltip**                                              | tooltips on different sides, with icon, with delay                                                                                                    |
+| Extra    | **Calendar**                                             | month calendar, single date and range selection, month/year navigation                                                                                |
+| Extra    | **Drag & Drop**                                          | two columns (To do / Done), dragging between them, adding and deleting tasks                                                                          |
+| Extra    | **File Download**                                        | download of a PDF generated in the browser                                                                                                            |
+| Charts   | **Charts**                                               | several ECharts charts (line, bar, pie) with a legend that toggles series                                                                             |
+| Tables   | **Smart Table**                                          | per-column filters, sorting, add/edit/delete row (with confirmation), pagination                                                                      |
+| Tables   | **Tree Grid**                                            | expanding/collapsing nested rows, search, sorting                                                                                                     |
+| Auth     | **Login / Register / Request Password / Reset Password** | field validation, error messages, checkboxes, simulated successful sign-in                                                                            |
+
+Selector policy: by default **no `data-testid`**; elements get proper roles and labels (locators `getByRole`, `getByLabel`). Each intentional difficulty is marked in the code with a `// PLAYGROUND-CHALLENGE: ...` comment.
+
+## 6. Technology
+
+- Vite + React + TypeScript, React Router
+- Mantine (forms, datepicker, calendar, modals, popovers, tooltips, notifications)
+- TanStack Table (Smart Table, Tree Grid)
+- ECharts (`echarts-for-react`)
+- dnd-kit (Drag & Drop)
+- jsPDF (PDF generation)
+- oxlint + Prettier, `tsc` for type checking
+- Playwright for e2e tests
+
+## 7. Repository structure
+
+```
+ui-automation-playground/
+├── CLAUDE.md                  # project rules for all agents
+├── .claude/
+│   ├── agents/                # agent roles (section 8)
+│   └── settings.json          # hooks
+├── .github/
+│   ├── workflows/ci.yml       # checks on every PR
+│   ├── workflows/deploy.yml   # deploy to GitHub Pages from main
+│   └── pull_request_template.md   # agent report format
+├── docs/specs/                # design documents
+├── src/
+│   ├── layout/                # header, menu, theme
+│   └── pages/<group>/<page>/  # one folder per page
+├── tests/e2e/<page>.spec.ts   # tests for each page
+├── playwright.config.ts
+└── README.md
+```
+
+## 8. Agents
+
+| Agent          | Role                                                     | Tools                                  | Constraints                                                                                                                                                                                  |
+| -------------- | -------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page-builder` | Builds or changes a page for a given task                | all                                    | Does not write e2e tests for its own page                                                                                                                                                    |
+| `test-writer`  | Writes e2e tests for a finished page                     | read/write in `tests/`, run Playwright | **Blind:** does not read `src/`; sees the page only through the browser. If a test can't be written without peeking at the source, the page is badly built — that's a bug for `page-builder` |
+| `reviewer`     | Reviews the PR before merge                              | read-only + run commands               | Edits nothing; writes a report: problem → where → severity                                                                                                                                   |
+| `rules-keeper` | After a mistake, turns it into a new rule in `CLAUDE.md` | read; edit `CLAUDE.md` only            | A rule must be short and checkable; if it can be checked automatically, proposes a lint rule or test instead of text                                                                         |
+
+The main Claude Code session is the orchestrator: it takes a task from the project owner, calls the agents in order (builder → test-writer → reviewer) and finally opens a PR with a report.
+
+## 9. Rules and checks
+
+**`CLAUDE.md`** — a numbered list of rules. Every new rule: short text + where it came from (date and what went wrong). We start with ~10 basic rules.
+
+**Hooks (Claude Code):** after every edit of a TypeScript file — `oxlint` on that file and `tsc` on the project, so the agent immediately sees what it broke.
+
+**CI (GitHub Actions, on every PR):** lint → typecheck → build → Playwright tests. If anything is red, the PR can't be merged (enforced by a branch protection rule on `main`).
+
+**Deploy (on every push to `main`):** build → publish to GitHub Pages.
+
+## 10. Parallel work
+
+Each task is a separate branch in a separate `git worktree` (a separate folder) with its own Claude Code session, so sessions don't interfere. Each session ends with a PR whose description follows the report template: what was done, which tests, what didn't work, which new rules are proposed. The project owner reads the reports and merges.
+
+## 11. Phases
+
+| Phase | What                                                                                                                         | Who                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 0     | Skeleton: Vite/React, header, menu, theme, routing, empty pages; agents, `CLAUDE.md`, hooks, CI, deploy; first deploy online | Claude in chat (foundation)                         |
+| 1     | Forms (Form Layouts, Datepicker)                                                                                             | Owner + agents (first practice, one task at a time) |
+| 2     | Overlays (5 pages)                                                                                                           | in parallel, 2–3 sessions                           |
+| 3     | Extra (Calendar, Drag & Drop, File Download)                                                                                 | in parallel                                         |
+| 4     | Tables                                                                                                                       |                                                     |
+| 5     | Charts + Dashboard                                                                                                           |                                                     |
+| 6     | Auth                                                                                                                         |                                                     |
+
+The order of phases 1–6 can change.
+
+## 12. Owner's checklist (outside the code)
+
+- [x] Local folder connected to the chat
+- [x] Empty public repository on GitHub
+- [ ] Check `node --version` (≥ 20) and `claude --version` in Terminal
+- [ ] First `git push` from the owner's Terminal
+- [ ] After the first push: **Settings → Pages → Source: GitHub Actions**
+- [ ] After the first push: **Settings → Branches → Add rule** for `main`: require a pull request + require status checks
+- [ ] Allow file deletion in the folder (a request will appear in the chat) — git doesn't work properly without it
+
+## 13. Left to the builder
+
+Exact colors, fonts, placeholder texts, data for tables and charts, the specific intentional difficulties on each page (within section 5 and the anti-goals), library versions.
