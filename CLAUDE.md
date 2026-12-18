@@ -27,7 +27,7 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 
 1. **page-builder** builds the page.
 2. **test-writer** writes tests for it blind (browser only, no `src/`).
-3. If test-writer reports testability findings → back to page-builder, then back to test-writer to add or update tests that rely on each fix.
+3. If test-writer reports testability findings → back to page-builder. Then test-writer gets every testability fix and every testability change page-builder listed, and adds or updates a test that relies on each.
 4. **reviewer** reviews the branch. Blockers → fix → review again.
 5. Open a PR using `.github/pull_request_template.md` as the report.
 6. Mistakes worth remembering → **rules-keeper** adds a rule below.
