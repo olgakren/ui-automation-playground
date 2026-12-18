@@ -17,7 +17,7 @@ New/changed test files:
 
 ## PLAYGROUND-CHALLENGEs added
 
-<!-- Intentional difficulties for testers, one per line. "None" if none. -->
+<!-- Intentional difficulties for testers, one per line. "None" if none. For library behaviour (rule 4), add why it wasn't fixed. -->
 
 ## Testability changes → tests
 

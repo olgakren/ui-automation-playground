@@ -42,7 +42,8 @@ One task = one branch = one PR. Never commit to `main` directly.
 1. Every page lives in `src/pages/<group>/<page>/index.tsx` and is registered only in `src/routes.tsx`.
 2. A page's `h1` text equals its menu title in `src/routes.tsx`.
 3. No `data-testid` unless the task explicitly asks for it. Use roles, labels and visible text.
-4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR.
+4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR. Library behaviour may be marked only when fixing it is unsafe or impossible; its comment says why it wasn't fixed.
+   _Why: 2026-12-18 — Datepicker: Mantine closes the calendar on Escape only with focus inside the dropdown; no rule said when a library quirk may stay as a challenge._
 5. No backend and no calls to external services. State lives in React state or `localStorage`.
 6. Everything in the repository is in English: UI text, comments, docs, commit messages.
 7. Tests never import from `src/`. _(enforced by `npm run check:tests`)_

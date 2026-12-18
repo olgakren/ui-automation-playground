@@ -16,6 +16,7 @@ While building:
 - On a layout, components, theme or routes-structure task, work only in the files the task names (`src/layout/`, `src/components/`, the theme, `src/routes.tsx`).
 - Prefer Mantine components. Give every interactive element an accessible name (label, aria-label, or visible text).
 - Each intentional difficulty for testers gets a `// PLAYGROUND-CHALLENGE: <what it trains>` comment.
+- Library behaviour that gets in a tester's way (for example, a Mantine quirk): fix it first. Mark it as a PLAYGROUND-CHALLENGE only if fixing it is unsafe or impossible, and say in the comment why it wasn't fixed (rule 4).
 - Keep sample data realistic but invented (no real people, emails or companies).
 
 When done:
