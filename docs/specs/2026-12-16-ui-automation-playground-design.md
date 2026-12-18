@@ -33,7 +33,8 @@ Two goals, equally important:
 ## 3. Constraints
 
 - Hosting: **GitHub Pages** (static only). Base path `/ui-automation-playground/`.
-- Clean URLs (`/forms/layouts`) so tests can use `page.goto(...)`. For GitHub Pages, `index.html` is copied to `404.html` (the standard SPA technique).
+- Clean URLs (`/forms/layouts`) so tests can use `page.goto(...)`, and a deep link answers with **HTTP 200**, so `expect(response.ok())` works. GitHub Pages has no SPA fallback, so the build (a small plugin in `vite.config.ts`) reads the route list from `src/routes.tsx` and writes a copy of `index.html` for every route as `<path>.html` (e.g. `dist/tables/smart-table.html`); Pages serves `/tables/smart-table` from that file with 200 and no redirect. `index.html` is also copied to `404.html`: an unknown URL still renders the app's not-found page, with a real **HTTP 404**.
+- E2E tests run against `dist/` through `scripts/serve-pages.mjs`, a tiny Node server that resolves URLs the way Pages does (file → `<path>.html` → `<path>/index.html` → `404.html` with 404). `vite preview` is not used for tests: it answers 200 for every URL and would hide a missing route page.
 - The repository is public → no secrets, keys or personal data.
 - Everything in the repository — site UI, documentation, agent instructions, code comments — is in **English**.
 
