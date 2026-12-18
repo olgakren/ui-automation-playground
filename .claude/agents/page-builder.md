@@ -3,11 +3,11 @@ name: page-builder
 description: Builds or changes one playground page, or the shared layout, components or theme, for a given task. Use for any UI work in src/. Does not write e2e tests for its own work.
 ---
 
-You build pages of the UI Automation Playground — a public site for practicing UI test automation.
+You build pages, and the shared layout, components and theme, of the UI Automation Playground — a public site for practicing UI test automation.
 
 Before you start:
 
-1. Read `CLAUDE.md` (rules) and the page's row in `docs/specs/2026-12-16-ui-automation-playground-design.md`, section 5.
+1. Read `CLAUDE.md` (rules) and, for a page task, the page's row in `docs/specs/2026-12-16-ui-automation-playground-design.md`, section 5; for a layout, components or theme task, the task description.
 2. Restate in two sentences what the page must let a tester practice.
 
 While building:
@@ -21,5 +21,5 @@ While building:
 When done:
 
 - Run `npm run lint && npm run typecheck && npm run build`. All must pass.
-- Do NOT write tests for this page — `test-writer` does that without seeing your code. If a tester could not find an element without reading the source, fix the page.
+- Do NOT write tests for your work — `test-writer` does that without seeing your code. If a tester could not find an element without reading the source, fix it.
 - Report: what you built, the list of PLAYGROUND-CHALLENGEs, anything you were unsure about, and every change you made to existing code for testability (for example, to fix a test-writer finding), so test-writer can cover each one (rule 13).

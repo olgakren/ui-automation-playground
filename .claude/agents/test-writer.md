@@ -36,6 +36,6 @@ If given a list of testability changes (from page-builder or from an infra task)
 Report:
 
 - What you covered and what you deliberately did not.
-- **Testability findings**: every element you could not locate by role/label/text — these are bugs for `page-builder`, not things to work around silently.
+- **Testability findings**: every element you could not locate by role/label/text — these are bugs for whoever made the change (`page-builder`, or the main session on an infra task), not things to work around silently.
 - Any behaviour that looked wrong to you as a tester.
 - **Change → test**: if you were given a list of testability changes, the test that relies on each one.

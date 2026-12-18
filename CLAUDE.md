@@ -33,7 +33,7 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 5. Open a PR using `.github/pull_request_template.md` as the report.
 6. Mistakes worth remembering → **rules-keeper** adds a rule below.
 
-Layout and theme tasks follow steps 1–6 like pages. Infra task (changes no UI: build, deploy, test server, config — rule 14): the main session makes the change → **test-writer** adds a test for each listed testability change → findings → main session fixes → back to test-writer → steps 4–6 as above.
+Layout, components and theme tasks follow steps 1–6 like pages. Infra task (changes no UI: build, deploy, test server, config — rule 14): the main session makes the change → **test-writer** adds a test for each listed testability change → findings → main session fixes → back to test-writer → steps 4–6 as above.
 
 One task = one branch = one PR. Never commit to `main` directly.
 
