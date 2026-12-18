@@ -22,3 +22,4 @@ When done:
 - Run `npm run lint && npm run typecheck && npm run build`. All must pass.
 - Do NOT write tests for this page — `test-writer` does that without seeing your code. If a tester could not find an element without reading the source, fix the page.
 - Report: what you built, the list of PLAYGROUND-CHALLENGEs, anything you were unsure about.
+- When you change existing code for testability (for example, to fix a test-writer finding), list every such change in your report, so test-writer can cover each one (rule 13).

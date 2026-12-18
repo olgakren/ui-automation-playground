@@ -27,7 +27,7 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 
 1. **page-builder** builds the page.
 2. **test-writer** writes tests for it blind (browser only, no `src/`).
-3. If test-writer reports testability findings → back to page-builder.
+3. If test-writer reports testability findings → back to page-builder, then back to test-writer to add or update tests that rely on each fix.
 4. **reviewer** reviews the branch. Blockers → fix → review again.
 5. Open a PR using `.github/pull_request_template.md` as the report.
 6. Mistakes worth remembering → **rules-keeper** adds a rule below.
@@ -48,9 +48,8 @@ One task = one branch = one PR. Never commit to `main` directly.
 10. A page task changes only its own page folder and its own test file. Changes to layout, routes structure, theme or dependencies are a separate task.
 11. Use Mantine first. Add a new dependency only if the design document lists it or the task says so.
 12. Sample data is invented: no real names, emails, phone numbers or companies.
-13. Every app change made for testability (a label, an accessible name, a role, a status code, a test id when the task asks for one per rule 3), whether or not a test-writer finding prompted it, comes with a new or updated e2e test that relies on it and fails if the change is removed. List change → test in the PR.
+13. Every change to existing app code made for testability (label, accessible name, role, test id per rule 3, status code) needs an e2e test that relies on it and fails without it. List change → test in the PR.
     _Why: 2026-12-16 — Form Layouts: three testability fixes shipped with no test covering them; the reviewer caught it._
-    _Why: 2026-12-18 — the rule covered only test-writer findings, so testability changes made for other reasons could ship untested._
 
 <!-- New rules go above this line. Format:
 N. <rule>
