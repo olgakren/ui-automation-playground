@@ -14,9 +14,10 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Tests run against the production build, the same files GitHub Pages serves.
+  // Tests run against the production build, the same files GitHub Pages serves, through a
+  // server that answers like Pages (real 404s, no SPA fallback). `vite preview` would not.
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    command: `npm run build && npm run serve:pages -- --port ${PORT}`,
     url: `http://localhost:${PORT}/ui-automation-playground/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

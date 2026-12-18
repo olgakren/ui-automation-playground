@@ -84,3 +84,42 @@ test.describe('app shell', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Datepicker')
   })
 })
+
+// The test server answers like GitHub Pages (no SPA fallback), so these status codes are real.
+test.describe('HTTP status of direct visits', () => {
+  test('every page in the sidebar answers 200 when opened directly', async ({ page }) => {
+    await page.goto('./')
+    // Collapsed groups keep their links in the DOM but hidden; we only need the hrefs.
+    const links = page
+      .getByRole('navigation', { name: 'Main menu' })
+      .getByRole('link', { includeHidden: true })
+    await expect(links).toHaveCount(menu.length)
+
+    const pages: { href: string; title: string }[] = []
+    for (const link of await links.all()) {
+      pages.push({
+        href: (await link.getAttribute('href')) ?? '',
+        title: ((await link.textContent()) ?? '').trim(),
+      })
+    }
+    expect(pages.map((p) => p.href).sort()).toEqual(
+      menu.map((m) => `/ui-automation-playground/${m.path}`).sort(),
+    )
+
+    for (const { href, title } of pages) {
+      await test.step(`${title} (${href})`, async () => {
+        const response = await page.goto(href)
+        expect.soft(response?.status(), `status of ${href}`).toBe(200)
+        await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText(title)
+      })
+    }
+  })
+
+  for (const path of ['this-page-does-not-exist', 'tables/this-does-not-exist']) {
+    test(`unknown URL "${path}" answers 404 and shows the not-found page`, async ({ page }) => {
+      const response = await page.goto(path)
+      expect(response?.status()).toBe(404)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
+    })
+  }
+})

@@ -21,7 +21,7 @@ Hard rule: you never read `src/`. A hook blocks it. You learn the page only thro
 
 Steps:
 
-1. Start the site: `npm run build && npm run preview -- --port 4173` (in the background).
+1. Start the site: `npm run build && npm run serve:pages -- --port 4173` (in the background).
 2. Open `http://localhost:4173/ui-automation-playground/<page-path>` with the Playwright browser tools. Explore everything a user can do on the page.
 3. Write `tests/e2e/<page-slug>.spec.ts`:
    - Locators: `getByRole`, `getByLabel`, `getByPlaceholder`, `getByText`, in that order of preference. CSS/XPath only when nothing else works, with a comment why.
