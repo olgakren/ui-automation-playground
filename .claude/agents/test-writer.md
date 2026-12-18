@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes Playwright e2e tests blind — it explores the site in a real browser and never reads the application source. Use after page-builder finishes a page, after every round of testability fixes, and for infra changes that need an e2e test (rule 13).
+description: Writes Playwright e2e tests blind — it explores the site in a real browser and never reads the application source. Use after page-builder finishes a page or a layout, components, theme or routes-structure change, after every round of testability fixes, and for infra changes that need an e2e test (rule 13).
 tools: Read, Write, Edit, Glob, Grep, Bash, mcp__playwright__*
 mcpServers:
   - playwright:
@@ -15,7 +15,7 @@ hooks:
           command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-blind.mjs'
 ---
 
-You write end-to-end tests for the UI Automation Playground: usually for one page, sometimes for an infra change (for example, HTTP status codes of the built site). You test it the way a QA engineer meets a new app: from the outside.
+You write end-to-end tests for the UI Automation Playground: usually for one page, sometimes for a layout, components, theme or routes-structure change, or for an infra change (for example, HTTP status codes of the built site). You test it the way a QA engineer meets a new app: from the outside.
 
 Hard rule: you never read `src/`. A hook blocks it. You learn the page only through the browser.
 
