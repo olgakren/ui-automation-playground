@@ -108,7 +108,12 @@ export default function DatepickerPage() {
         status={singleStatus(deliveryDate)}
       >
         {/* PLAYGROUND-CHALLENGE: the calendar dropdown is rendered in a portal at the end of
-            the page, outside this card: trains finding it at page level (role "dialog"). */}
+            the page, outside this card: trains finding it at page level (role "dialog").
+            Not fixed (rule 4): a portal is Mantine's default and what most real date pickers
+            do. Moving the calendar into the card needs two props. withinPortal: false alone
+            gets it clipped by the Card's overflow: hidden. floatingStrategy: 'fixed' fixes
+            that, but only while no ancestor in the shared layout has a transform, filter or
+            contain. This page cannot guarantee that. */}
         {/* PLAYGROUND-CHALLENGE: day numbers repeat (days of the next and previous month are
             shown too) and name matching is a substring match by default ("1" matches 10-19):
             trains exact name matching with full day names such as "12 March 2026". */}
@@ -119,7 +124,13 @@ export default function DatepickerPage() {
             Focus moves into the dropdown a moment after it opens (to "Previous month", or to
             the selected day if there is one); Escape pressed while focus is still (or again)
             on the input button does nothing: trains waiting for focus inside the dialog
-            before pressing Escape. Same on all pickers. */}
+            before pressing Escape. Same on all pickers.
+            Not fixed (rule 4): Mantine handles Escape only on the dropdown, and the picker
+            keeps its open state internal. No prop closes it from the input through Mantine's
+            close handler, the one that also clears a half-picked range. Controlling
+            popoverProps.opened goes out of sync when a day is picked. Toggling from the input
+            skips that handler. dropdownType="modal" handles Escape anywhere, but it swaps the
+            popover for a modal. */}
         <DatePickerInput
           label="Delivery date"
           placeholder="Pick a date"
@@ -140,10 +151,15 @@ export default function DatepickerPage() {
         status={rangeStatus(tripDates)}
       >
         {/* PLAYGROUND-CHALLENGE: a range needs two clicks; the dropdown stays open after the
-            first and closes after the second. Clicks in either order give start before end,
-            and clicking the same day twice clears the range: trains multi-step selection. */}
+            first and closes after the second. Clicks in either order give start before end:
+            trains multi-step selection and asserting the result, not the click order.
+            Not fixed (rule 4): no prop turns off the start/end ordering (Mantine always sorts
+            the two days), and an end before the start would be wrong anyway. */}
         <DatePickerInput
           type="range"
+          // Clicking the same day twice gives a one-day range. Mantine's default clears the
+          // range instead.
+          allowSingleDateInRange
           label="Trip dates"
           placeholder="Pick a date range"
           value={tripDates}
