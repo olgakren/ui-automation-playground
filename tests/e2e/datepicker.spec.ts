@@ -234,17 +234,43 @@ test.describe('Date range', () => {
     }
   })
 
-  test('clicking the same day twice clears the range', async ({ page }) => {
+  test('clicking the same day twice selects a one-day range and closes the calendar', async ({
+    page,
+  }) => {
     await open(page, 'Trip dates')
     await day(page, 'Trip dates', '15 March 2026').click()
     await expect(status(page, 'Date range')).toHaveText('Start: Mar 15, 2026, end not selected')
     await day(page, 'Trip dates', '15 March 2026').click()
 
-    await expect(status(page, 'Date range')).toHaveText('Nothing selected')
-    await expect(input(page, 'Trip dates')).toHaveText('Pick a date range')
-    // The calendar stays open, as specified, with no day pressed.
-    await expect(pressedDays(page, 'Trip dates')).toHaveCount(0)
-    await expectNotPressed(page, 'Trip dates', '15 March 2026')
+    await expect(calendar(page, 'Trip dates')).toBeHidden()
+    await expect(status(page, 'Date range')).toHaveText('Selected: Mar 15, 2026 to Mar 15, 2026')
+    await expect(input(page, 'Trip dates')).toHaveText('Mar 15, 2026 – Mar 15, 2026')
+    await expect(page.getByRole('button', { name: 'Clear trip dates' })).toBeVisible()
+
+    // Start and end are the same day, so exactly one day button is pressed.
+    await open(page, 'Trip dates')
+    await expect(pressedDays(page, 'Trip dates')).toHaveCount(1)
+    await expect(
+      calendar(page, 'Trip dates').getByRole('button', {
+        name: '15 March 2026',
+        exact: true,
+        pressed: true,
+      }),
+    ).toBeVisible()
+    await expectNotPressed(page, 'Trip dates', '14 March 2026')
+    await expectNotPressed(page, 'Trip dates', '16 March 2026')
+  })
+
+  test('after a one-day range, the next click starts a new range', async ({ page }) => {
+    await open(page, 'Trip dates')
+    await day(page, 'Trip dates', '15 March 2026').click()
+    await day(page, 'Trip dates', '15 March 2026').click()
+    await expect(status(page, 'Date range')).toHaveText('Selected: Mar 15, 2026 to Mar 15, 2026')
+
+    await open(page, 'Trip dates')
+    await day(page, 'Trip dates', '20 March 2026').click()
+    await expect(calendar(page, 'Trip dates')).toBeVisible()
+    await expect(status(page, 'Date range')).toHaveText('Start: Mar 20, 2026, end not selected')
   })
 
   test('the clear button empties a chosen range', async ({ page }) => {
