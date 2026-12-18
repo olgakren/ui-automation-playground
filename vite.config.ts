@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
@@ -22,6 +23,9 @@ function routePages(): Plugin {
       outDir = resolve(config.root, config.build.outDir)
     },
     async closeBundle() {
+      // Rollup also calls this after a failed build; don't hide the real error behind ENOENT.
+      if (!existsSync(join(outDir, 'index.html'))) return
+
       // Read the routes from the same list the router uses, so the two can never drift.
       const server = await createServer({
         root,
@@ -41,6 +45,13 @@ function routePages(): Plugin {
       const deepLinks = paths.filter((path) => path !== '')
       if (deepLinks.length === 0) {
         throw new Error('route-pages: no routes found in src/routes.tsx')
+      }
+      for (const path of deepLinks) {
+        if (/[:*]/.test(path) || path.startsWith('/') || path.endsWith('/')) {
+          throw new Error(
+            `route-pages: "${path}" is not a plain static path; dynamic routes need another solution`,
+          )
+        }
       }
 
       const index = join(outDir, 'index.html')

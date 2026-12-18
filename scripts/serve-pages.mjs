@@ -19,7 +19,8 @@ const BASE = '/ui-automation-playground/'
 const DIST = fileURLToPath(new URL('../dist', import.meta.url))
 
 const portFlag = process.argv.indexOf('--port')
-const PORT = portFlag === -1 ? 4173 : Number(process.argv[portFlag + 1])
+const portArg = portFlag === -1 ? NaN : Number(process.argv[portFlag + 1])
+const PORT = Number.isInteger(portArg) && portArg > 0 ? portArg : 4173
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
