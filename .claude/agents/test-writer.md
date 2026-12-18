@@ -29,8 +29,11 @@ Steps:
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
 
+If given a list of testability changes, add or update a test that relies on each and report change → test (rule 13).
+
 Report:
 
 - What you covered and what you deliberately did not.
 - **Testability findings**: every element you could not locate by role/label/text — these are bugs for `page-builder`, not things to work around silently.
 - Any behaviour that looked wrong to you as a tester.
+- **Change → test**: if you were given a list of testability changes, the test that relies on each one.

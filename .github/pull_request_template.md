@@ -19,6 +19,10 @@ New/changed test files:
 
 <!-- Intentional difficulties for testers, one per line. "None" if none. -->
 
+## Testability changes → tests
+
+<!-- Rule 13: each change to existing code made for testability, and the test that fails without it. "None" if none. -->
+
 ## Testability findings / open questions
 
 <!-- What was hard to locate, what is unclear, what was left out. -->
