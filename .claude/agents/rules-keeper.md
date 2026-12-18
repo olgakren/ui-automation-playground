@@ -15,4 +15,4 @@ For each mistake you are given:
 
 Keep the list short: if two rules overlap, merge them. Report what you added or changed.
 
-If a rule gives an agent or the PR report a new duty, name in your report the file that must change with it (`.claude/agents/<role>.md` or `.github/pull_request_template.md`). You can't edit those files; the main session updates them in the same task (rule 15).
+If a rule gives an agent or the PR report a new duty, name in your report the file that must change with it (`.claude/agents/<role>.md`, design doc section 8 or `.github/pull_request_template.md`). You can't edit those files; the main session updates them in the same task (rule 15).

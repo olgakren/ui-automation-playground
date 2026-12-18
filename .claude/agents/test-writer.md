@@ -29,6 +29,8 @@ Steps:
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
 
+For an infra change, add the tests to `tests/e2e/shell.spec.ts`, or to the spec of the page it affects.
+
 If given a list of testability changes (from page-builder or from an infra task), add or update a test that relies on each one, and check that it would fail without the change. Report change → test (rule 13).
 
 Report:
