@@ -14,3 +14,5 @@ For each mistake you are given:
 3. If the rule could be checked by a script (a pattern in files, a lint rule), say so in your report and describe the check — the owner decides whether to add it to `scripts/check-tests.mjs` or the linter. A rule a machine enforces beats a rule an agent must remember.
 
 Keep the list short: if two rules overlap, merge them. Report what you added or changed.
+
+If a rule gives an agent or the PR report a new duty, name in your report the file that must change with it (`.claude/agents/<role>.md`, design doc section 8 or `.github/pull_request_template.md`). You can't edit those files; the main session updates them in the same task (rule 15).

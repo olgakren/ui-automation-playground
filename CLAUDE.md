@@ -33,6 +33,8 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 5. Open a PR using `.github/pull_request_template.md` as the report.
 6. Mistakes worth remembering → **rules-keeper** adds a rule below.
 
+Layout, components, theme and routes-structure tasks follow steps 1–6 like pages. Infra task (changes no UI: build, deploy, test server, config, dependencies — rule 14): the main session makes the change → **test-writer** adds a test for each listed testability change → findings → main session fixes → back to test-writer → steps 4–6 as above.
+
 One task = one branch = one PR. Never commit to `main` directly.
 
 ## Rules
@@ -51,6 +53,10 @@ One task = one branch = one PR. Never commit to `main` directly.
 12. Sample data is invented: no real names, emails, phone numbers or companies.
 13. Every change to existing app code made for testability (label, accessible name, role, test id per rule 3, status code) needs an e2e test that relies on it and fails without it. List change → test in the PR.
     _Why: 2026-12-16 — Form Layouts: three testability fixes shipped with no test covering them; the reviewer caught it._
+14. Page, layout, components, theme and routes-structure tasks go to page-builder. Tasks that change no UI (build, deploy, test server, config, dependencies) have no page-builder step: the main session makes the change, test-writer covers each listed testability change (rule 13), reviewer reviews as usual.
+    _Why: 2026-12-18 — Deep-link status fix: the workflow only described page tasks, so it was unclear who makes infra changes._
+15. When a rule adds a duty to an agent role or to the PR report, update every affected file in the same task: that role's file in `.claude/agents/`, design doc section 8 (Agents), `.github/pull_request_template.md`.
+    _Why: 2026-12-18 — rule 13 gave test-writer a new duty, but its agent file and the design doc still said it only tests finished pages._
 
 <!-- New rules go above this line. Format:
 N. <rule>
