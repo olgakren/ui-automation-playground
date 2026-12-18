@@ -1,5 +1,164 @@
-import { ComingSoon } from '../../../components/ComingSoon'
+import { Card, Stack, Text, Title } from '@mantine/core'
+import { DatePickerInput, type CalendarAriaLabels, type DatesRangeValue } from '@mantine/dates'
+import dayjs from 'dayjs'
+import { useId, useState, type ReactNode } from 'react'
+
+/*
+ * Nothing on this page reads the current date. Every picker opens on March 2026 and
+ * min/max are fixed strings, so tests written today still pass next year.
+ */
+
+/** Month every calendar opens on, so tests never depend on the real today. */
+const START_MONTH = '2026-03-01'
+const MIN_APPOINTMENT = '2026-03-10'
+const MAX_APPOINTMENT = '2026-03-25'
+
+/** Short format used both in the inputs and in the status lines. */
+const DISPLAY_FORMAT = 'MMM D, YYYY'
+
+/** Names for the calendar's icon-only buttons, which Mantine leaves unnamed. */
+const CALENDAR_ARIA_LABELS: CalendarAriaLabels = {
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
+  previousYear: 'Previous year',
+  nextYear: 'Next year',
+  previousDecade: 'Previous decade',
+  nextDecade: 'Next decade',
+  monthLevelControl: 'Choose month',
+  yearLevelControl: 'Choose year',
+}
+
+/** Formats a YYYY-MM-DD string. dayjs parses it as a local date, so no time-zone shift. */
+function formatDate(value: string): string {
+  return dayjs(value).format(DISPLAY_FORMAT)
+}
+
+function singleStatus(value: string | null): string {
+  return value ? `Selected: ${formatDate(value)}` : 'Nothing selected'
+}
+
+function rangeStatus([start, end]: DatesRangeValue<string>): string {
+  if (!start) return 'Nothing selected'
+  if (!end) return `Start: ${formatDate(start)}, end not selected`
+  return `Selected: ${formatDate(start)} to ${formatDate(end)}`
+}
+
+/**
+ * A card with an h2 and a status line whose accessible name is that h2, so each
+ * status can be found with getByRole('status', { name: 'Single date' }).
+ */
+function PickerCard({
+  title,
+  description,
+  status,
+  children,
+}: {
+  title: string
+  description: string
+  status: string
+  children: ReactNode
+}) {
+  const headingId = useId()
+  return (
+    <Card withBorder padding="lg" radius="md" component="section" aria-labelledby={headingId}>
+      <Stack gap="sm">
+        <Title order={2} size="h3" id={headingId}>
+          {title}
+        </Title>
+        <Text size="sm" c="dimmed">
+          {description}
+        </Text>
+        {children}
+        <Text role="status" aria-labelledby={headingId} size="sm">
+          {status}
+        </Text>
+      </Stack>
+    </Card>
+  )
+}
 
 export default function DatepickerPage() {
-  return <ComingSoon title="Datepicker" />
+  const [deliveryDate, setDeliveryDate] = useState<string | null>(null)
+  const [tripDates, setTripDates] = useState<DatesRangeValue<string>>([null, null])
+  const [appointmentDate, setAppointmentDate] = useState<string | null>(null)
+
+  return (
+    <Stack gap="lg" maw={560}>
+      <Title order={1}>Datepicker</Title>
+      <Text>
+        Pick a single date, a date range, and a date limited to a window. Every calendar opens on
+        March 2026.
+      </Text>
+
+      <PickerCard
+        title="Single date"
+        description="Choose one day for the parcel delivery."
+        status={singleStatus(deliveryDate)}
+      >
+        {/* PLAYGROUND-CHALLENGE: the calendar dropdown is rendered in a portal at the end of
+            the page, outside this card: trains finding it at page level (role "dialog"). */}
+        {/* PLAYGROUND-CHALLENGE: day numbers repeat (days of the next and previous month are
+            shown too) and name matching is a substring match by default ("1" matches 10-19):
+            trains exact name matching with full day names such as "12 March 2026". */}
+        {/* PLAYGROUND-CHALLENGE: once a date is picked, the input button "Delivery date" and
+            the "Clear delivery date" button both match name "Delivery date" by substring:
+            trains exact: true (strict mode violation otherwise). Same on the other pickers. */}
+        <DatePickerInput
+          label="Delivery date"
+          placeholder="Pick a date"
+          value={deliveryDate}
+          onChange={setDeliveryDate}
+          defaultDate={START_MONTH}
+          valueFormat={DISPLAY_FORMAT}
+          ariaLabels={CALENDAR_ARIA_LABELS}
+          clearable
+          clearButtonProps={{ 'aria-label': 'Clear delivery date' }}
+        />
+      </PickerCard>
+
+      <PickerCard
+        title="Date range"
+        description="Choose the first and the last day of a trip."
+        status={rangeStatus(tripDates)}
+      >
+        {/* PLAYGROUND-CHALLENGE: a range needs two clicks; the dropdown stays open after the
+            first and closes after the second. Clicks in either order give start before end,
+            and clicking the same day twice clears the range: trains multi-step selection. */}
+        <DatePickerInput
+          type="range"
+          label="Trip dates"
+          placeholder="Pick a date range"
+          value={tripDates}
+          onChange={setTripDates}
+          defaultDate={START_MONTH}
+          valueFormat={DISPLAY_FORMAT}
+          ariaLabels={CALENDAR_ARIA_LABELS}
+          clearable
+          clearButtonProps={{ 'aria-label': 'Clear trip dates' }}
+        />
+      </PickerCard>
+
+      <PickerCard
+        title="Date with min/max"
+        description="Appointments are available from Mar 10, 2026 to Mar 25, 2026."
+        status={singleStatus(appointmentDate)}
+      >
+        {/* PLAYGROUND-CHALLENGE: days outside Mar 10-25, 2026 are disabled, and so are the
+            previous and next month buttons: trains asserting disabled state (toBeDisabled). */}
+        <DatePickerInput
+          label="Appointment date"
+          placeholder="Pick a date"
+          value={appointmentDate}
+          onChange={setAppointmentDate}
+          defaultDate={START_MONTH}
+          minDate={MIN_APPOINTMENT}
+          maxDate={MAX_APPOINTMENT}
+          valueFormat={DISPLAY_FORMAT}
+          ariaLabels={CALENDAR_ARIA_LABELS}
+          clearable
+          clearButtonProps={{ 'aria-label': 'Clear appointment date' }}
+        />
+      </PickerCard>
+    </Stack>
+  )
 }
