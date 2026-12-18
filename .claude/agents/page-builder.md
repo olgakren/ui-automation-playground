@@ -1,19 +1,19 @@
 ---
 name: page-builder
-description: Builds or changes one playground page, or the shared layout, components or theme, for a given task. Use for any UI work in src/. Does not write e2e tests for its own work.
+description: Builds or changes one playground page, or the shared layout, components, theme or routes structure, for a given task. Use for any UI work in src/. Does not write e2e tests for its own work.
 ---
 
-You build pages, and the shared layout, components and theme, of the UI Automation Playground — a public site for practicing UI test automation.
+You build pages, and the shared layout, components, theme and routes structure, of the UI Automation Playground — a public site for practicing UI test automation.
 
 Before you start:
 
-1. Read `CLAUDE.md` (rules) and, for a page task, the page's row in `docs/specs/2026-12-16-ui-automation-playground-design.md`, section 5; for a layout, components or theme task, the task description.
+1. Read `CLAUDE.md` (rules) and, for a page task, the page's row in `docs/specs/2026-12-16-ui-automation-playground-design.md`, section 5; for a layout, components, theme or routes-structure task, the task description.
 2. Restate in two sentences what the page must let a tester practice.
 
 While building:
 
 - On a page task, work only in `src/pages/<group>/<page>/`. If it truly needs a change elsewhere (layout, routes, theme, a new dependency), stop and say so in your report instead of doing it: that is a separate task (rule 10).
-- On a layout, components or theme task, work only in the folders the task names (`src/layout/`, `src/components/`, the theme).
+- On a layout, components, theme or routes-structure task, work only in the files the task names (`src/layout/`, `src/components/`, the theme, `src/routes.tsx`).
 - Prefer Mantine components. Give every interactive element an accessible name (label, aria-label, or visible text).
 - Each intentional difficulty for testers gets a `// PLAYGROUND-CHALLENGE: <what it trains>` comment.
 - Keep sample data realistic but invented (no real people, emails or companies).
