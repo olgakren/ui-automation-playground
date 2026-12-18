@@ -37,6 +37,18 @@ function singleStatus(value: string | null): string {
   return value ? `Selected: ${formatDate(value)}` : 'Nothing selected'
 }
 
+function isSameDay(date: string, value: string | null): boolean {
+  return value !== null && dayjs(date).isSame(value, 'day')
+}
+
+/**
+ * Mantine marks the selected day only with data-selected. aria-pressed exposes it to
+ * assistive tech and to tests: toHaveAttribute('aria-pressed', 'true').
+ */
+function pressedFor(...selected: (string | null)[]) {
+  return (date: string) => ({ 'aria-pressed': selected.some((value) => isSameDay(date, value)) })
+}
+
 function rangeStatus([start, end]: DatesRangeValue<string>): string {
   if (!start) return 'Nothing selected'
   if (!end) return `Start: ${formatDate(start)}, end not selected`
@@ -103,6 +115,11 @@ export default function DatepickerPage() {
         {/* PLAYGROUND-CHALLENGE: once a date is picked, the input button "Delivery date" and
             the "Clear delivery date" button both match name "Delivery date" by substring:
             trains exact: true (strict mode violation otherwise). Same on the other pickers. */}
+        {/* PLAYGROUND-CHALLENGE: Escape closes the calendar only when focus is inside it.
+            Focus moves into the dropdown a moment after it opens (to "Previous month", or to
+            the selected day if there is one); Escape pressed while focus is still (or again)
+            on the input button does nothing: trains waiting for focus inside the dialog
+            before pressing Escape. Same on all pickers. */}
         <DatePickerInput
           label="Delivery date"
           placeholder="Pick a date"
@@ -113,6 +130,7 @@ export default function DatepickerPage() {
           ariaLabels={CALENDAR_ARIA_LABELS}
           clearable
           clearButtonProps={{ 'aria-label': 'Clear delivery date' }}
+          getDayProps={pressedFor(deliveryDate)}
         />
       </PickerCard>
 
@@ -135,6 +153,8 @@ export default function DatepickerPage() {
           ariaLabels={CALENDAR_ARIA_LABELS}
           clearable
           clearButtonProps={{ 'aria-label': 'Clear trip dates' }}
+          // Only the start and end days are pressed; days between them are not.
+          getDayProps={pressedFor(...tripDates)}
         />
       </PickerCard>
 
@@ -157,6 +177,7 @@ export default function DatepickerPage() {
           ariaLabels={CALENDAR_ARIA_LABELS}
           clearable
           clearButtonProps={{ 'aria-label': 'Clear appointment date' }}
+          getDayProps={pressedFor(appointmentDate)}
         />
       </PickerCard>
     </Stack>
