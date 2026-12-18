@@ -15,6 +15,16 @@ const calendar = (page: Page, label: string) => page.getByRole('dialog', { name:
 const day = (page: Page, label: string, name: string) =>
   calendar(page, label).getByRole('button', { name, exact: true })
 
+// The chosen day (or, in the range picker, the start and end days) is announced with
+// aria-pressed="true"; every other day button carries aria-pressed="false".
+const pressedDays = (page: Page, label: string) =>
+  calendar(page, label).getByRole('button', { pressed: true })
+// `pressed: false` in getByRole would also match buttons with no aria-pressed at all,
+// so the "not pressed" checks read the attribute to prove it is really there.
+async function expectNotPressed(page: Page, label: string, name: string) {
+  await expect(day(page, label, name)).toHaveAttribute('aria-pressed', 'false')
+}
+
 async function open(page: Page, label: string) {
   await input(page, label).click()
   await expect(calendar(page, label)).toBeVisible()
@@ -49,6 +59,14 @@ test.describe('page', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Clear/ })).toHaveCount(0)
   })
+
+  for (const label of ['Delivery date', 'Trip dates', 'Appointment date']) {
+    test(`${label}: no day is pressed before a pick`, async ({ page }) => {
+      await open(page, label)
+      await expect(pressedDays(page, label)).toHaveCount(0)
+      await expectNotPressed(page, label, '12 March 2026')
+    })
+  }
 })
 
 test.describe('Single date', () => {
@@ -80,6 +98,22 @@ test.describe('Single date', () => {
     await expect(status(page, 'Single date')).toHaveText('Selected: Mar 12, 2026')
   })
 
+  test('reopening the calendar shows only the chosen day as pressed', async ({ page }) => {
+    await open(page, 'Delivery date')
+    await day(page, 'Delivery date', '12 March 2026').click()
+    await open(page, 'Delivery date')
+
+    await expect(
+      calendar(page, 'Delivery date').getByRole('button', {
+        name: '12 March 2026',
+        exact: true,
+        pressed: true,
+      }),
+    ).toBeVisible()
+    await expect(pressedDays(page, 'Delivery date')).toHaveCount(1)
+    await expectNotPressed(page, 'Delivery date', '13 March 2026')
+  })
+
   test('picking a day from the next month shown in the grid selects that date', async ({
     page,
   }) => {
@@ -94,6 +128,10 @@ test.describe('Single date', () => {
     await open(page, 'Delivery date')
     await day(page, 'Delivery date', '3 March 2026').click()
     await expect(status(page, 'Single date')).toHaveText('Selected: Mar 3, 2026')
+
+    await open(page, 'Delivery date')
+    await expect(pressedDays(page, 'Delivery date')).toHaveText(['3'])
+    await expectNotPressed(page, 'Delivery date', '12 March 2026')
   })
 
   test('the clear button empties the input and the status', async ({ page }) => {
@@ -106,11 +144,18 @@ test.describe('Single date', () => {
     await expect(status(page, 'Single date')).toHaveText('Nothing selected')
     await expect(input(page, 'Delivery date')).toHaveText('Pick a date')
     await expect(clear).toBeHidden()
+
+    await open(page, 'Delivery date')
+    await expect(pressedDays(page, 'Delivery date')).toHaveCount(0)
+    await expectNotPressed(page, 'Delivery date', '12 March 2026')
   })
 
-  test('Escape closes the calendar without picking a date', async ({ page }) => {
+  test('Escape closes the calendar once focus has moved into it, without picking a date', async ({
+    page,
+  }) => {
     await open(page, 'Delivery date')
-    // Escape is handled inside the dropdown only: wait until the focus trap has moved focus there.
+    // Documented challenge: Escape closes the calendar only once focus is inside it. Pressed
+    // while focus is still on the input, it does nothing. Wait for the focus trap first.
     await expect(
       calendar(page, 'Delivery date').getByRole('button', { name: 'Previous month' }),
     ).toBeFocused()
@@ -151,6 +196,7 @@ test.describe('Date range', () => {
 
     await expect(calendar(page, 'Trip dates')).toBeVisible()
     await expect(status(page, 'Date range')).toHaveText('Start: Mar 12, 2026, end not selected')
+    await expect(pressedDays(page, 'Trip dates')).toHaveText(['12'])
 
     await day(page, 'Trip dates', '20 March 2026').click()
 
@@ -169,6 +215,25 @@ test.describe('Date range', () => {
     await expect(input(page, 'Trip dates')).toHaveText('Mar 12, 2026 – Mar 20, 2026')
   })
 
+  test('reopening the calendar shows the start and end days as pressed, not the days between', async ({
+    page,
+  }) => {
+    await open(page, 'Trip dates')
+    await day(page, 'Trip dates', '20 March 2026').click()
+    await day(page, 'Trip dates', '12 March 2026').click()
+    await expect(calendar(page, 'Trip dates')).toBeHidden()
+    await open(page, 'Trip dates')
+
+    const dialog = calendar(page, 'Trip dates')
+    for (const name of ['12 March 2026', '20 March 2026']) {
+      await expect(dialog.getByRole('button', { name, exact: true, pressed: true })).toBeVisible()
+    }
+    await expect(pressedDays(page, 'Trip dates')).toHaveCount(2)
+    for (const name of ['11 March 2026', '15 March 2026', '21 March 2026']) {
+      await expectNotPressed(page, 'Trip dates', name)
+    }
+  })
+
   test('clicking the same day twice clears the range', async ({ page }) => {
     await open(page, 'Trip dates')
     await day(page, 'Trip dates', '15 March 2026').click()
@@ -177,6 +242,9 @@ test.describe('Date range', () => {
 
     await expect(status(page, 'Date range')).toHaveText('Nothing selected')
     await expect(input(page, 'Trip dates')).toHaveText('Pick a date range')
+    // The calendar stays open, as specified, with no day pressed.
+    await expect(pressedDays(page, 'Trip dates')).toHaveCount(0)
+    await expectNotPressed(page, 'Trip dates', '15 March 2026')
   })
 
   test('the clear button empties a chosen range', async ({ page }) => {
@@ -190,9 +258,10 @@ test.describe('Date range', () => {
     await expect(input(page, 'Trip dates')).toHaveText('Pick a date range')
   })
 
-  test('Escape closes the calendar', async ({ page }) => {
+  test('Escape closes the calendar once focus has moved into it', async ({ page }) => {
     await open(page, 'Trip dates')
-    // Escape is handled inside the dropdown only: wait until the focus trap has moved focus there.
+    // Documented challenge: Escape closes the calendar only once focus is inside it.
+    // Wait for the focus trap first.
     await expect(
       calendar(page, 'Trip dates').getByRole('button', { name: 'Previous month' }),
     ).toBeFocused()
@@ -259,8 +328,29 @@ test.describe('Date with min/max', () => {
     await expect(status(page, 'Date with min/max')).toHaveText('Nothing selected')
   })
 
-  test('Escape closes the calendar', async ({ page }) => {
+  test('reopening the calendar shows only the chosen day as pressed; disabled days are not', async ({
+    page,
+  }) => {
     await open(page, 'Appointment date')
+    await day(page, 'Appointment date', '17 March 2026').click()
+    await open(page, 'Appointment date')
+
+    await expect(
+      calendar(page, 'Appointment date').getByRole('button', {
+        name: '17 March 2026',
+        exact: true,
+        pressed: true,
+      }),
+    ).toBeVisible()
+    await expect(pressedDays(page, 'Appointment date')).toHaveCount(1)
+    await expectNotPressed(page, 'Appointment date', '16 March 2026')
+    await expectNotPressed(page, 'Appointment date', '9 March 2026')
+    await expectNotPressed(page, 'Appointment date', '26 March 2026')
+  })
+
+  test('Escape closes the calendar once focus has moved into it', async ({ page }) => {
+    await open(page, 'Appointment date')
+    // Documented challenge: Escape closes the calendar only once focus is inside it.
     // Previous month is disabled here, so the focus trap lands on the month title instead.
     await expect(
       calendar(page, 'Appointment date').getByRole('button', { name: 'Choose month' }),
