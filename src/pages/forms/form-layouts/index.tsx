@@ -175,7 +175,13 @@ function GridForm() {
             onChange={(e) => setEmail(e.currentTarget.value)}
           />
           {/* PLAYGROUND-CHALLENGE: "Password" also exists in other forms — trains scoping locators to the right form */}
-          {/* PLAYGROUND-CHALLENGE: the built-in "Toggle password visibility" button also matches getByLabel('Password') (substring match) — trains exact matching (getByLabel('Password', { exact: true })) and role-based locators for the button */}
+          {/* PLAYGROUND-CHALLENGE: getByLabel('Password') matches by substring, ignoring case, so it
+              also hits the "Toggle password visibility" button: trains exact: true or
+              getByRole('textbox', { name: 'Password' }) for the input, and getByRole('button')
+              for the toggle.
+              Page design: the name is Mantine's default, kept on purpose. Real sites name such
+              toggles "Show password" or similar, and any clear name contains "password"; a name
+              without it would only remove the challenge and be less clear to screen-reader users. */}
           <PasswordInput
             visibilityToggleFocusable
             label="Password"
@@ -287,7 +293,13 @@ function BasicForm() {
           value={email}
           onChange={(e) => setEmail(e.currentTarget.value)}
         />
-        {/* PLAYGROUND-CHALLENGE: the built-in "Toggle password visibility" button also matches getByLabel('Password') (substring match) — trains exact matching (getByLabel('Password', { exact: true })) and role-based locators for the button */}
+        {/* PLAYGROUND-CHALLENGE: getByLabel('Password') matches by substring, ignoring case, so it
+            also hits the "Toggle password visibility" button: trains exact: true or
+            getByRole('textbox', { name: 'Password' }) for the input, and getByRole('button')
+            for the toggle.
+            Page design: the name is Mantine's default, kept on purpose. Real sites name such
+            toggles "Show password" or similar, and any clear name contains "password"; a name
+            without it would only remove the challenge and be less clear to screen-reader users. */}
         <PasswordInput
           visibilityToggleFocusable
           label="Password"
@@ -428,7 +440,13 @@ function HorizontalForm() {
           />
         </HorizontalRow>
         <HorizontalRow label="Password" inputId={passwordId}>
-          {/* PLAYGROUND-CHALLENGE: the built-in "Toggle password visibility" button also matches getByLabel('Password') (substring match) — trains exact matching (getByLabel('Password', { exact: true })) and role-based locators for the button */}
+          {/* PLAYGROUND-CHALLENGE: getByLabel('Password') matches by substring, ignoring case, so it
+              also hits the "Toggle password visibility" button: trains exact: true or
+              getByRole('textbox', { name: 'Password' }) for the input, and getByRole('button')
+              for the toggle.
+              Page design: the name is Mantine's default, kept on purpose. Real sites name such
+              toggles "Show password" or similar, and any clear name contains "password"; a name
+              without it would only remove the challenge and be less clear to screen-reader users. */}
           <PasswordInput
             visibilityToggleFocusable
             id={passwordId}
