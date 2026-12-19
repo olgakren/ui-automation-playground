@@ -8,8 +8,15 @@ import { expect, test, type Page } from '@playwright/test'
 // `exact: true` matters: "Trip dates" would also match the "Clear trip dates" button.
 const input = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true })
 const status = (page: Page, section: string) => page.getByRole('status', { name: section })
-// The calendar opens in a portal outside its section, as a dialog named after the input label.
-const calendar = (page: Page, label: string) => page.getByRole('dialog', { name: label })
+const sectionOf: Record<string, string> = {
+  'Delivery date': 'Single date',
+  'Trip dates': 'Date range',
+  'Appointment date': 'Date with min/max',
+}
+// The calendar opens inside its own section, as a dialog named after the input label.
+// Scoping to the region means every calendar test relies on that placement.
+const calendar = (page: Page, label: string) =>
+  page.getByRole('region', { name: sectionOf[label] }).getByRole('dialog', { name: label })
 // Day buttons are named like "12 March 2026". Without `exact`, "1 March 2026" would also
 // match "11 March 2026", "21 March 2026" and "31 March 2026".
 const day = (page: Page, label: string, name: string) =>
@@ -60,7 +67,124 @@ test.describe('page', () => {
     await expect(page.getByRole('button', { name: /^Clear/ })).toHaveCount(0)
   })
 
-  for (const label of ['Delivery date', 'Trip dates', 'Appointment date']) {
+  for (const [label, section] of Object.entries(sectionOf)) {
+    test(`${label}: the calendar opens inside the "${section}" section`, async ({ page }) => {
+      await open(page, label)
+      const region = page.getByRole('region', { name: section })
+      await expect(region.getByRole('dialog')).toHaveCount(1)
+      await expect(region.getByRole('dialog', { name: label })).toBeVisible()
+      await expect(page.getByRole('dialog')).toHaveCount(1)
+    })
+  }
+
+  // The calendar is taller than its card. At 1280x500 the lower pickers open upward over the
+  // card above. Either way, the card must not clip it: the top row (month buttons) and the
+  // last row of days must still take clicks.
+  //
+  // A click alone does not prove that. If the card clips its content, the card itself becomes
+  // a scroll container, and before each click Playwright scrolls the card's content to reach
+  // the button, so the click still succeeds while a user would see a cut-off calendar. Hence,
+  // after every click, `expectSectionNotScrolled` checks that the section, and every element
+  // inside it, still has scrollTop 0: only the page may scroll, never the card.
+  async function expectSectionNotScrolled(page: Page, section: string) {
+    const region = page.getByRole('region', { name: section })
+    await expect(region).toHaveJSProperty('scrollTop', 0)
+    // The clipping element could also be a wrapper inside the card, which has no role, so
+    // walk the section's DOM and take the largest scrollTop found.
+    await expect
+      .poll(() =>
+        region.evaluate((el) =>
+          Math.max(
+            el.scrollTop,
+            ...Array.from(
+              el.querySelectorAll('*'),
+              (child) => (child as { scrollTop: number }).scrollTop,
+            ),
+          ),
+        ),
+      )
+      .toBe(0)
+  }
+
+  for (const height of [800, 500]) {
+    test(`at 1280x${height}, every calendar can be used from its top row to its last row without its card scrolling`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height })
+
+      await open(page, 'Delivery date')
+      await calendar(page, 'Delivery date').getByRole('button', { name: 'Next month' }).click()
+      await expect(
+        calendar(page, 'Delivery date').getByRole('button', { name: 'Choose month' }),
+      ).toHaveText('April 2026')
+      await expectSectionNotScrolled(page, 'Single date')
+      await calendar(page, 'Delivery date').getByRole('button', { name: 'Previous month' }).click()
+      await day(page, 'Delivery date', '5 April 2026').click()
+      await expect(status(page, 'Single date')).toHaveText('Selected: Apr 5, 2026')
+      await expectSectionNotScrolled(page, 'Single date')
+
+      await open(page, 'Trip dates')
+      await calendar(page, 'Trip dates').getByRole('button', { name: 'Next month' }).click()
+      await expect(
+        calendar(page, 'Trip dates').getByRole('button', { name: 'Choose month' }),
+      ).toHaveText('April 2026')
+      await expectSectionNotScrolled(page, 'Date range')
+      await calendar(page, 'Trip dates').getByRole('button', { name: 'Previous month' }).click()
+      await day(page, 'Trip dates', '30 March 2026').click()
+      await day(page, 'Trip dates', '5 April 2026').click()
+      await expect(status(page, 'Date range')).toHaveText('Selected: Mar 30, 2026 to Apr 5, 2026')
+      await expectSectionNotScrolled(page, 'Date range')
+
+      // Next month and the last row are disabled here. A trial click on the month title
+      // checks the top row would receive the click without switching to the month view;
+      // the last allowed day (second-to-last row) then takes a real click.
+      await open(page, 'Appointment date')
+      await calendar(page, 'Appointment date')
+        .getByRole('button', { name: 'Choose month' })
+        .click({ trial: true })
+      await expectSectionNotScrolled(page, 'Date with min/max')
+      await day(page, 'Appointment date', '25 March 2026').click()
+      await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 25, 2026')
+      await expectSectionNotScrolled(page, 'Date with min/max')
+    })
+  }
+
+  // At 1280x500 the page is taller than the viewport, so the user can scroll an open
+  // calendar's input out of view. The calendar must stay shown and usable, not be hidden
+  // while the input still says it is open. Delivery date sits at the top of the page, so
+  // scroll down. The other two sit below the fold at this height: opening them scrolls the
+  // page down to reach the input, and the test asserts that (scrollY > 0) before scrolling
+  // back up, so the upward wheel really moves the input out of view.
+  const scrollAway: [label: string, deltaY: number][] = [
+    ['Delivery date', 600],
+    ['Trip dates', -600],
+    ['Appointment date', -600],
+  ]
+  for (const [label, deltaY] of scrollAway) {
+    test(`${label}: the calendar stays open and usable after its input scrolls out of view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 500 })
+      await open(page, label)
+      if (deltaY < 0) {
+        await expect
+          .poll(() => page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY))
+          .toBeGreaterThan(0)
+      }
+
+      // Wheel over the empty area right of the cards, so the page itself scrolls.
+      await page.mouse.move(1100, 300)
+      await page.mouse.wheel(0, deltaY)
+      await expect(input(page, label)).not.toBeInViewport()
+
+      await expect(calendar(page, label)).toBeVisible()
+      await expect(input(page, label)).toHaveAttribute('aria-expanded', 'true')
+      await day(page, label, '17 March 2026').click()
+      await expect(status(page, sectionOf[label])).toContainText('Mar 17, 2026')
+    })
+  }
+
+  for (const label of Object.keys(sectionOf)) {
     test(`${label}: no day is pressed before a pick`, async ({ page }) => {
       await open(page, label)
       await expect(pressedDays(page, label)).toHaveCount(0)
@@ -332,6 +456,23 @@ test.describe('Date with min/max', () => {
     await expect(dialog.getByRole('button', { name: 'Apr', exact: true })).toBeDisabled()
     await expect(dialog.getByRole('button', { name: 'Previous year' })).toBeDisabled()
     await expect(dialog.getByRole('button', { name: 'Next year' })).toBeDisabled()
+  })
+
+  test('at 1280x500, choosing March in the month view returns to the days of March 2026', async ({
+    page,
+  }) => {
+    // Usability check at a short viewport: the month view is shorter than the day view, so
+    // the calendar moves and the page may scroll to reach "Mar". The scroll-away tests in
+    // "page" are the ones that cover the calendar staying shown when its input leaves view.
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await open(page, 'Appointment date')
+    const dialog = calendar(page, 'Appointment date')
+    await dialog.getByRole('button', { name: 'Choose month' }).click()
+    await dialog.getByRole('button', { name: 'Mar', exact: true }).click()
+
+    await expect(dialog.getByRole('button', { name: 'Choose month' })).toHaveText('March 2026')
+    await day(page, 'Appointment date', '25 March 2026').click()
+    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 25, 2026')
   })
 
   test('picking the first and the last allowed day works', async ({ page }) => {
