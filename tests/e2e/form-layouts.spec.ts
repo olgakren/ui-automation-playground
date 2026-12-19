@@ -42,6 +42,23 @@ test.describe('page', () => {
       await page.keyboard.press('Tab')
       await expect(scope.getByRole('button', { name: 'Toggle password visibility' })).toBeFocused()
     })
+
+    test(`${name}: a loose getByLabel('Password') also matches the visibility toggle`, async ({
+      page,
+    }) => {
+      // Page design: getByLabel matches by case-insensitive substring, so the toggle's
+      // "Toggle password visibility" name collides with the "Password" field label.
+      const scope = form(page, name)
+      await expect(scope.getByLabel('Password')).toHaveCount(2)
+      await expect(
+        scope.getByLabel('Password').and(scope.getByRole('button')),
+      ).toHaveAccessibleName('Toggle password visibility')
+
+      const exact = scope.getByLabel('Password', { exact: true })
+      await expect(exact).toHaveCount(1)
+      await expect(exact).toHaveAttribute('type', 'password')
+      await expect(scope.getByRole('button', { name: 'Toggle password visibility' })).toHaveCount(1)
+    })
   }
 
   test('no form shows a result before it is submitted', async ({ page }) => {
