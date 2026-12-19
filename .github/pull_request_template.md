@@ -17,11 +17,11 @@ New/changed test files:
 
 ## PLAYGROUND-CHALLENGEs added
 
-<!-- Intentional difficulties for testers, one per line. "None" if none. For library behaviour (rule 4), add why it wasn't fixed. -->
+<!-- Intentional difficulties for testers, one per line. "None" if none. For a library quirk (rule 4), add why it wasn't fixed; for a library default kept on purpose, say it is page design and why. -->
 
 ## Testability changes → tests
 
-<!-- Rule 13: each change to existing code made for testability, and the test that fails without it. "None" if none. -->
+<!-- Rule 13: each change to existing code made for testability → the test → the assertions that fail without it. "None" if none. -->
 
 ## Testability findings / open questions
 
