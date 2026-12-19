@@ -28,6 +28,15 @@ const CALENDAR_ARIA_LABELS: CalendarAriaLabels = {
   yearLevelControl: 'Choose year',
 }
 
+/**
+ * Renders the calendar inside its card, not in a portal at the end of the page, so it
+ * belongs to the card's region. PickerCard sets overflow: visible so the card does not
+ * clip it. Mantine's Card defaults to overflow: hidden.
+ * hideDetached: false keeps the open calendar visible when its input scrolls out of view.
+ * Mantine's default sets display: none on it while it is still open and holds focus.
+ */
+const CALENDAR_IN_CARD = { withinPortal: false, hideDetached: false }
+
 /** Formats a YYYY-MM-DD string. dayjs parses it as a local date, so no time-zone shift. */
 function formatDate(value: string): string {
   return dayjs(value).format(DISPLAY_FORMAT)
@@ -72,7 +81,15 @@ function PickerCard({
 }) {
   const headingId = useId()
   return (
-    <Card withBorder padding="lg" radius="md" component="section" aria-labelledby={headingId}>
+    <Card
+      withBorder
+      padding="lg"
+      radius="md"
+      component="section"
+      aria-labelledby={headingId}
+      // Lets the calendar (rendered inside the card, see CALENDAR_IN_CARD) extend past it.
+      style={{ overflow: 'visible' }}
+    >
       <Stack gap="sm">
         <Title order={2} size="h3" id={headingId}>
           {title}
@@ -107,11 +124,11 @@ export default function DatepickerPage() {
         description="Choose one day for the parcel delivery."
         status={singleStatus(deliveryDate)}
       >
-        {/* PLAYGROUND-CHALLENGE: the calendar dropdown is rendered in a portal at the end of
-            the page, outside this card: trains finding it at page level (role "dialog"). */}
-        {/* PLAYGROUND-CHALLENGE: day numbers repeat (days of the next and previous month are
-            shown too) and name matching is a substring match by default ("1" matches 10-19):
-            trains exact name matching with full day names such as "12 March 2026". */}
+        {/* PLAYGROUND-CHALLENGE: Playwright matches names by substring by default, so "1" also
+            matches 10-19, 21 and 31: trains exact full day names such as "12 March 2026".
+            Days of the previous and next month are shown on purpose, as page design: real
+            calendars show them, they can be picked ("1 April 2026" from the March grid), and
+            they make the repeated numbers visible. */}
         {/* PLAYGROUND-CHALLENGE: once a date is picked, the input button "Delivery date" and
             the "Clear delivery date" button both match name "Delivery date" by substring:
             trains exact: true (strict mode violation otherwise). Same on the other pickers. */}
@@ -119,7 +136,13 @@ export default function DatepickerPage() {
             Focus moves into the dropdown a moment after it opens (to "Previous month", or to
             the selected day if there is one); Escape pressed while focus is still (or again)
             on the input button does nothing: trains waiting for focus inside the dialog
-            before pressing Escape. Same on all pickers. */}
+            before pressing Escape. Same on all pickers.
+            Not fixed (rule 4): Mantine handles Escape only on the dropdown, and the picker
+            keeps its open state internal. No prop closes it from the input through Mantine's
+            close handler, the one that also clears a half-picked range. Controlling
+            popoverProps.opened goes out of sync when a day is picked. Toggling from the input
+            skips that handler. dropdownType="modal" handles Escape anywhere, but it swaps the
+            popover for a modal. */}
         <DatePickerInput
           label="Delivery date"
           placeholder="Pick a date"
@@ -128,6 +151,7 @@ export default function DatepickerPage() {
           defaultDate={START_MONTH}
           valueFormat={DISPLAY_FORMAT}
           ariaLabels={CALENDAR_ARIA_LABELS}
+          popoverProps={CALENDAR_IN_CARD}
           clearable
           clearButtonProps={{ 'aria-label': 'Clear delivery date' }}
           getDayProps={pressedFor(deliveryDate)}
@@ -140,10 +164,15 @@ export default function DatepickerPage() {
         status={rangeStatus(tripDates)}
       >
         {/* PLAYGROUND-CHALLENGE: a range needs two clicks; the dropdown stays open after the
-            first and closes after the second. Clicks in either order give start before end,
-            and clicking the same day twice clears the range: trains multi-step selection. */}
+            first and closes after the second. Clicks in either order give start before end:
+            trains multi-step selection and asserting the result, not the click order.
+            Not fixed (rule 4): no prop turns off the start/end ordering (Mantine always sorts
+            the two days), and an end before the start would be wrong anyway. */}
         <DatePickerInput
           type="range"
+          // Clicking the same day twice gives a one-day range. Mantine's default clears the
+          // range instead.
+          allowSingleDateInRange
           label="Trip dates"
           placeholder="Pick a date range"
           value={tripDates}
@@ -151,6 +180,7 @@ export default function DatepickerPage() {
           defaultDate={START_MONTH}
           valueFormat={DISPLAY_FORMAT}
           ariaLabels={CALENDAR_ARIA_LABELS}
+          popoverProps={CALENDAR_IN_CARD}
           clearable
           clearButtonProps={{ 'aria-label': 'Clear trip dates' }}
           // Only the start and end days are pressed; days between them are not.
@@ -175,6 +205,7 @@ export default function DatepickerPage() {
           maxDate={MAX_APPOINTMENT}
           valueFormat={DISPLAY_FORMAT}
           ariaLabels={CALENDAR_ARIA_LABELS}
+          popoverProps={CALENDAR_IN_CARD}
           clearable
           clearButtonProps={{ 'aria-label': 'Clear appointment date' }}
           getDayProps={pressedFor(appointmentDate)}
