@@ -31,7 +31,7 @@ Steps:
 
 For an infra change, add the tests to `tests/e2e/shell.spec.ts`, or to the spec of the page it affects.
 
-If given a list of testability changes (from page-builder or from an infra task), add or update a test that relies on each one, and check that it would fail without the change. Report change → test (rule 13).
+If given a list of testability changes (from page-builder or from an infra task), add or update a test that relies on each one, and check that each of those assertions fails without the change. Report change → test → the assertions that rely on each change (rule 13), so the reviewer can check them one by one on a build without it.
 
 Report:
 

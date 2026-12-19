@@ -42,8 +42,8 @@ One task = one branch = one PR. Never commit to `main` directly.
 1. Every page lives in `src/pages/<group>/<page>/index.tsx` and is registered only in `src/routes.tsx`.
 2. A page's `h1` text equals its menu title in `src/routes.tsx`.
 3. No `data-testid` unless the task explicitly asks for it. Use roles, labels and visible text.
-4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR. Library behaviour may be marked only when fixing it is unsafe or impossible; its comment says why it wasn't fixed.
-   _Why: 2026-12-18 — Datepicker: Mantine closes the calendar on Escape only with focus inside the dropdown; no rule said when a library quirk may stay as a challenge._
+4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR. A library quirk may be marked only when fixing it is unsafe or impossible; its comment says why it wasn't fixed. A library default the page keeps on purpose is page design, not a quirk: its comment says "page design" and why, and needs no fix reason.
+   _Why: 2026-12-18 — Datepicker: Mantine's Escape-only-inside-dropdown quirk had no rule for staying as a challenge; 2026-12-19 — its outside-month days, commented "kept by choice", were blocked as an unfixed quirk though they are page design._
 5. No backend and no calls to external services. State lives in React state or `localStorage`.
 6. Everything in the repository is in English: UI text, comments, docs, commit messages.
 7. Tests never import from `src/`. _(enforced by `npm run check:tests`)_
@@ -52,8 +52,8 @@ One task = one branch = one PR. Never commit to `main` directly.
 10. A page task changes only its own page folder and its own test file. Changes to layout, routes structure, theme or dependencies are a separate task.
 11. Use Mantine first. Add a new dependency only if the design document lists it or the task says so.
 12. Sample data is invented: no real names, emails, phone numbers or companies.
-13. Every change to existing app code made for testability (label, accessible name, role, test id per rule 3, status code) needs an e2e test that relies on it and fails without it. List change → test in the PR.
-    _Why: 2026-12-16 — Form Layouts: three testability fixes shipped with no test covering them; the reviewer caught it._
+13. Every change to existing app code made for testability (label, accessible name, role, test id per rule 3, status code) needs an e2e test that relies on it, and every assertion meant to rely on it fails on a build without the change. The reviewer checks this assertion by assertion on such a build. List change → test → assertions in the PR.
+    _Why: 2026-12-16 — Form Layouts: three testability fixes shipped with no test covering them; 2026-12-19 — Datepicker: the `overflow: visible` test, and later its scrollTop checks after close, passed without the change._
 14. Page, layout, components, theme and routes-structure tasks go to page-builder. Tasks that change no UI (build, deploy, test server, config, dependencies) have no page-builder step: the main session makes the change, test-writer covers each listed testability change (rule 13), reviewer reviews as usual.
     _Why: 2026-12-18 — Deep-link status fix: the workflow only described page tasks, so it was unclear who makes infra changes._
 15. When a rule adds a duty to an agent role or to the PR report, update every affected file in the same task: that role's file in `.claude/agents/`, design doc section 8 (Agents), `.github/pull_request_template.md`.
