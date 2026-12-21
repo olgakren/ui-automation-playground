@@ -13,7 +13,17 @@ import {
   type FloatingPosition,
 } from '@mantine/core'
 import { useWindowEvent } from '@mantine/hooks'
-import { useId, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 
 const INITIAL_NICKNAME = 'quiet_heron'
 
@@ -161,20 +171,104 @@ function NicknamePopover({
   )
 }
 
+const SHIPPING_CARD_CLOSE_DELAY = 200
+
 /**
  * Mantine closes a focus-opened HoverCard when focus leaves its target, but not when focus
  * leaves the card itself, so after Tab past the card's last button it would stay open.
- * This closes it (after the card's close delay) once focus leaves both the card and its
- * target. Both sit in the card's parent element, because the card is not portalled.
+ * This closes it once focus has left both the card and its target for the card's close
+ * delay, unless the pointer is then over the link or the card: in that case the card stays
+ * open and closes as usual when the pointer leaves. Both sit in the card's parent element,
+ * because the card is not portalled.
+ *
+ * Mantine's own closeDropdown() timer can't be used: the pointer coming back does not
+ * cancel it, so the card would close under the pointer. This keeps its own timer and,
+ * when it fires, asks the parent for one immediate close (closeDelay 0, see closeNow).
  */
-function ShippingCardDropdown({ children }: { children: ReactNode }) {
+function ShippingCardDropdown({
+  targetRef,
+  closeNow,
+  onClosedNow,
+  onRequestCloseNow,
+  children,
+}: {
+  targetRef: RefObject<HTMLButtonElement | null>
+  closeNow: boolean
+  onClosedNow: () => void
+  onRequestCloseNow: () => void
+  children: ReactNode
+}) {
   const { closeDropdown } = useHoverCardContext()
+  const dropdownRef = useRef<HTMLDivElement>(null)
+  const timer = useRef(-1)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  // Runs after the render in which the card's closeDelay became 0, so the close is immediate.
+  useEffect(() => {
+    if (!closeNow) return
+    closeDropdown()
+    onClosedNow()
+  }, [closeNow, closeDropdown, onClosedNow])
+
   const closeWhenFocusLeaves = (event: FocusEvent<HTMLDivElement>) => {
-    const next = event.relatedTarget
     const parent = event.currentTarget.parentElement
-    if (!(next instanceof Node && parent?.contains(next))) closeDropdown()
+    const next = event.relatedTarget
+    if (next instanceof Node && parent?.contains(next)) return
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      const hovered = targetRef.current?.matches(':hover') || dropdownRef.current?.matches(':hover')
+      const focused = parent?.contains(document.activeElement)
+      if (!hovered && !focused) onRequestCloseNow()
+    }, SHIPPING_CARD_CLOSE_DELAY)
   }
-  return <HoverCard.Dropdown onBlur={closeWhenFocusLeaves}>{children}</HoverCard.Dropdown>
+
+  return (
+    <HoverCard.Dropdown ref={dropdownRef} onBlur={closeWhenFocusLeaves}>
+      {children}
+    </HoverCard.Dropdown>
+  )
+}
+
+function ShippingHoverCard({ onDeliveryTerms }: { onDeliveryTerms: () => void }) {
+  const targetRef = useRef<HTMLButtonElement>(null)
+  const [closeNow, setCloseNow] = useState(false)
+  const requestCloseNow = useCallback(() => setCloseNow(true), [])
+  const closedNow = useCallback(() => setCloseNow(false), [])
+
+  return (
+    // Not portalled: the card renders right after its trigger in the DOM, so when it is
+    // opened by focus, Tab moves from "Shipping info" into the card to "Delivery terms".
+    // Fixed positioning keeps it from being clipped by the section's overflow: hidden.
+    <HoverCard
+      openDelay={300}
+      closeDelay={closeNow ? 0 : SHIPPING_CARD_CLOSE_DELAY}
+      position="bottom-start"
+      withArrow
+      shadow="md"
+      withinPortal={false}
+      floatingStrategy="fixed"
+    >
+      <HoverCard.Target>
+        <Anchor component="button" type="button" ref={targetRef}>
+          Shipping info
+        </Anchor>
+      </HoverCard.Target>
+      <ShippingCardDropdown
+        targetRef={targetRef}
+        closeNow={closeNow}
+        onClosedNow={closedNow}
+        onRequestCloseNow={requestCloseNow}
+      >
+        <Stack gap="xs">
+          <Text size="sm">Orders ship within 2 business days from the Northfield depot.</Text>
+          <Button size="xs" variant="light" onClick={onDeliveryTerms}>
+            Delivery terms
+          </Button>
+        </Stack>
+      </ShippingCardDropdown>
+    </HoverCard>
+  )
 }
 
 export default function PopoverPage() {
@@ -228,35 +322,10 @@ export default function PopoverPage() {
         {/* PLAYGROUND-CHALLENGE: the hover card opens after a 300 ms delay and stays open
             while the pointer moves from the link into the card, so its button can be clicked.
             Trains hover() with web-first assertions instead of fixed waits, and clicking
-            inside an overlay that exists only while hovered. Page design: delayed hover cards
-            are common in real apps, and both delays are shown above. */}
+            inside an overlay that exists only while hovered or focused. Page design: delayed
+            hover cards are common in real apps, and both delays are shown above. */}
         <div>
-          {/* Not portalled: the card renders right after its trigger in the DOM, so when it is
-              opened by focus, Tab moves from "Shipping info" into the card to "Delivery terms".
-              Fixed positioning keeps it from being clipped by the section's overflow: hidden. */}
-          <HoverCard
-            openDelay={300}
-            closeDelay={200}
-            position="bottom-start"
-            withArrow
-            shadow="md"
-            withinPortal={false}
-            floatingStrategy="fixed"
-          >
-            <HoverCard.Target>
-              <Anchor component="button" type="button">
-                Shipping info
-              </Anchor>
-            </HoverCard.Target>
-            <ShippingCardDropdown>
-              <Stack gap="xs">
-                <Text size="sm">Orders ship within 2 business days from the Northfield depot.</Text>
-                <Button size="xs" variant="light" onClick={() => setOpened('Delivery terms')}>
-                  Delivery terms
-                </Button>
-              </Stack>
-            </ShippingCardDropdown>
-          </HoverCard>
+          <ShippingHoverCard onDeliveryTerms={() => setOpened('Delivery terms')} />
         </div>
       </Section>
 
