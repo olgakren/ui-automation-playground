@@ -105,7 +105,7 @@ test.describe('Placement', () => {
             expect(Math.abs(dCenterY - tCenterY)).toBeLessThan(2)
             break
         }
-      }).toPass()
+      }).toPass({ timeout: 5_000 })
     })
   }
 
@@ -202,6 +202,11 @@ test.describe('On hover', () => {
     await expect(page.getByRole('status', { name: 'On hover' })).toHaveText(
       'Opened: Delivery terms',
     )
+    // The click moves focus into the card; it still stays open.
+    await page.clock.runFor(HOVER_WAIT)
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeVisible()
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
   })
 
   test('hover card closes when the pointer leaves', async ({ page }) => {
@@ -218,11 +223,21 @@ test.describe('On hover', () => {
 
 // The hover card also opens on keyboard focus of its trigger, and its "Delivery terms" button
 // comes right after "Shipping info" in the Tab order, so a keyboard user can reach it.
+//
+// Every focus or pointer move below is followed by runFor and an aria-expanded check before
+// the next step. With the clock paused, a timer scheduled by one move (floating-ui checks a
+// blur in a setTimeout(0); the pointer's hover state settles on a timer too) would otherwise
+// stay pending and fire during a later step, so that step could pass or fail for the wrong
+// reason.
 test.describe('On hover, by keyboard', () => {
   const card = (page: Page) => popover(page, 'Shipping info')
   const link = (page: Page) => trigger(page, 'Shipping info')
   const deliveryTerms = (page: Page) => card(page).getByRole('button', { name: 'Delivery terms' })
   const status = (page: Page) => page.getByRole('status', { name: 'On hover' })
+  const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+
+  // The card's close delay (200 ms) plus its transition (150 ms), plus the rule 8 margin.
+  const CLOSE_WAIT = 200 + 150 + 1000
 
   // Focus opens the card through the same timed path as hover (see hoverToOpen above).
   async function focusToOpen(page: Page) {
@@ -233,24 +248,46 @@ test.describe('On hover, by keyboard', () => {
     await expect(card(page)).toBeVisible()
   }
 
-  // Tab from the trigger into the card.
+  // Tab from the trigger into the card, then let the blur check of the trigger run.
   async function tabIntoCard(page: Page) {
     await focusToOpen(page)
     await page.keyboard.press('Tab')
     await expect(deliveryTerms(page)).toBeFocused()
+    await page.clock.runFor(HOVER_WAIT)
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+  }
+
+  // Tab from "Delivery terms" on to the next control after the card.
+  async function tabOutOfCard(page: Page) {
+    await page.keyboard.press('Tab')
+    await expect(trigger(page, 'Edit nickname')).toBeFocused()
+  }
+
+  // A timed close: past the close delay, then past the transition (two steps, see hoverToOpen).
+  async function expectClosesAfterDelay(page: Page) {
+    await page.clock.runFor(HOVER_WAIT)
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'false')
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeHidden()
+  }
+
+  // Stays open: past the close delay and a close transition; a closing card would be hidden.
+  async function expectStaysOpen(page: Page) {
+    await page.clock.runFor(CLOSE_WAIT)
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeVisible()
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
   }
 
   test.beforeEach(async ({ page }) => {
     await gotoWithPausedClock(page)
+    // Keyboard tests start with the pointer away from the trigger and the card.
+    await heading(page).hover()
   })
 
   test('Tab from the focused trigger moves into the hover card', async ({ page }) => {
     await tabIntoCard(page)
-    // Stays open while focus is inside: past the close delay and a close transition.
-    await page.clock.runFor(HOVER_WAIT)
-    await page.clock.runFor(USER_WAIT)
-    await expect(card(page)).toBeVisible()
-    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+    await expectStaysOpen(page)
   })
 
   test('Shift+Tab from the card goes back to the trigger and the card stays open', async ({
@@ -259,22 +296,13 @@ test.describe('On hover, by keyboard', () => {
     await tabIntoCard(page)
     await page.keyboard.press('Shift+Tab')
     await expect(link(page)).toBeFocused()
-
-    await page.clock.runFor(HOVER_WAIT)
-    await page.clock.runFor(USER_WAIT)
-    await expect(card(page)).toBeVisible()
-    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+    await expectStaysOpen(page)
   })
 
   test('Tab out of the card moves on to Edit nickname and the card closes', async ({ page }) => {
     await tabIntoCard(page)
-    await page.keyboard.press('Tab')
-    await expect(trigger(page, 'Edit nickname')).toBeFocused()
-
-    await page.clock.runFor(HOVER_WAIT)
-    await expect(link(page)).toHaveAttribute('aria-expanded', 'false')
-    await page.clock.runFor(USER_WAIT)
-    await expect(card(page)).toBeHidden()
+    await tabOutOfCard(page)
+    await expectClosesAfterDelay(page)
   })
 
   test('Enter on Delivery terms reports it in the status', async ({ page }) => {
@@ -288,13 +316,52 @@ test.describe('On hover, by keyboard', () => {
     await tabIntoCard(page)
     await page.keyboard.press('Escape')
     await expect(link(page)).toBeFocused()
-
-    await page.clock.runFor(HOVER_WAIT)
-    await expect(link(page)).toHaveAttribute('aria-expanded', 'false')
-    await page.clock.runFor(USER_WAIT)
-    await expect(card(page)).toBeHidden()
+    await expectClosesAfterDelay(page)
     await expect(status(page)).toHaveText('Nothing opened yet')
   })
+
+  test('mouse click on Delivery terms of a keyboard-opened card keeps it open', async ({
+    page,
+  }) => {
+    await focusToOpen(page)
+    await deliveryTerms(page).click()
+    await expect(status(page)).toHaveText('Opened: Delivery terms')
+    await expect(deliveryTerms(page)).toBeFocused()
+    await expectStaysOpen(page)
+  })
+
+  test('card stays open after Tab out while the pointer is over it, closes when it leaves', async ({
+    page,
+  }) => {
+    await tabIntoCard(page)
+    await card(page).hover()
+    await page.clock.runFor(HOVER_WAIT)
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+
+    await tabOutOfCard(page)
+    await expectStaysOpen(page)
+
+    await heading(page).hover()
+    await expectClosesAfterDelay(page)
+  })
+
+  for (const target of ['card', 'trigger'] as const) {
+    test(`pointer back on the ${target} within the close delay after Tab out keeps the card open`, async ({
+      page,
+    }) => {
+      await tabIntoCard(page)
+      await tabOutOfCard(page)
+      // "Not yet" check (rule 8 exception): before the 200 ms close delay ends.
+      await page.clock.runFor(100)
+      await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+
+      await (target === 'card' ? card(page) : link(page)).hover()
+      await expectStaysOpen(page)
+
+      await heading(page).hover()
+      await expectClosesAfterDelay(page)
+    })
+  }
 })
 
 test.describe('With a form', () => {
