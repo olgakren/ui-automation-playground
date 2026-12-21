@@ -21,6 +21,15 @@ async function clickBackdrop(page: Page, name: string) {
   await page.mouse.click(backdropPoint.x, backdropPoint.y)
 }
 
+// Rule 8 setup: the clock is installed before the page loads and paused right after, so the
+// open and close transitions move only on runFor. The 60 s gap is longer than any page load.
+const T = new Date('2026-03-02T10:00:00').getTime()
+async function gotoWithPausedClock(page: Page) {
+  await page.clock.install({ time: T })
+  await page.goto('overlays/dialog')
+  await page.clock.pauseAt(T + 60_000)
+}
+
 async function open(page: Page, button: string, name: string) {
   await page.getByRole('button', { name: button }).click()
   await expect(dialog(page, name)).toBeVisible()
@@ -180,6 +189,24 @@ test.describe('Returning a value', () => {
       await expect(result(page)).toHaveText('Dialog was cancelled')
     })
   }
+
+  test('Enter with only spaces in the field neither saves nor closes the dialog', async ({
+    page,
+  }) => {
+    // "Stays open" check (rule 8): reload with a paused clock, so a dialog that had started
+    // closing could not pass as "still visible".
+    await gotoWithPausedClock(page)
+    await page.getByRole('button', { name: 'Enter your name' }).click()
+    await page.clock.runFor(1000)
+    const nameDialog = dialog(page, 'Your name')
+    await expect(nameDialog).toBeVisible()
+
+    await nameDialog.getByLabel('Name').fill('   ')
+    await nameDialog.getByLabel('Name').press('Enter')
+    await page.clock.runFor(1000)
+    await expect(nameDialog).toBeVisible()
+    await expect(result(page)).toHaveText('No value returned yet')
+  })
 })
 
 test.describe('Closing rules', () => {
@@ -209,12 +236,8 @@ test.describe('Closing rules', () => {
   // "Stays open" checks run on a paused clock (rule 8): the open and close transitions move only
   // on runFor, so a dialog that had started closing could not pass as "still visible".
   test.describe('locked dialog', () => {
-    const T = new Date('2026-03-02T10:00:00').getTime()
-
     test.beforeEach(async ({ page }) => {
-      await page.clock.install({ time: T })
-      await page.goto('overlays/dialog')
-      await page.clock.pauseAt(T + 60_000)
+      await gotoWithPausedClock(page)
     })
 
     async function openLocked(page: Page) {
@@ -247,18 +270,34 @@ test.describe('Closing rules', () => {
       await expect(locked).toBeHidden()
     })
 
-    test('page buttons behind an open dialog cannot be clicked', async ({ page }) => {
+    test('a click on a page button behind the dialog hits the backdrop and does nothing', async ({
+      page,
+    }) => {
+      const behind = page.getByRole('button', { name: 'Open dismissible dialog' })
+      await behind.scrollIntoViewIfNeeded()
       await openLocked(page)
-      // A trial click runs Playwright's actionability checks without clicking; it fails
-      // because the modal backdrop is on top of the page button.
-      await expect(
-        page
-          .getByRole('button', { name: 'Open dismissible dialog' })
-          .click({ trial: true, timeout: 1000 }),
-      ).rejects.toThrow(/intercepts pointer events/)
+
+      // The real check that the backdrop covers the page: a trial click runs Playwright's
+      // actionability checks without clicking, and fails because the backdrop is on top.
+      await expect(behind.click({ trial: true, timeout: 1000 })).rejects.toThrow(
+        /intercepts pointer events/,
+      )
+
+      // A real click where the page button is on screen. That point is outside the dialog box,
+      // so it lands on the backdrop; without a backdrop it would open the dismissible dialog.
+      const target = await behind.boundingBox()
+      const box = await dialog(page, 'Locked dialog').boundingBox()
+      expect(target, 'page button should be on screen').not.toBeNull()
+      expect(box, 'locked dialog should be on screen').not.toBeNull()
+      const x = target!.x + target!.width / 2
+      const y = target!.y + target!.height / 2
+      const insideDialog =
+        x >= box!.x && x <= box!.x + box!.width && y >= box!.y && y <= box!.y + box!.height
+      expect(insideDialog, 'click point must be outside the dialog box').toBe(false)
+      await page.mouse.click(x, y)
       await page.clock.runFor(1000)
       await expect(dialog(page, 'Locked dialog')).toBeVisible()
-      await expect(page.getByRole('dialog')).toHaveCount(1)
+      await expect(dialog(page, 'Dismissible dialog')).toHaveCount(0)
     })
   })
 })

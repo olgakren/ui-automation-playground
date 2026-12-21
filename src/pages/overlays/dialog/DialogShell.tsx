@@ -34,7 +34,8 @@ export function DialogShell({
     // PLAYGROUND-CHALLENGE: the backdrop covers the whole page, so a click on a page button
     // while a dialog is open is intercepted, and closing by backdrop needs a click outside
     // the dialog box (for example a viewport corner). Page design: that is what a modal is.
-    // The dialog is centered and at most 440 px wide, so the corners are always backdrop.
+    // The dialog is centered and at most 440 px wide, so at the default 1280×720 viewport
+    // the corners are backdrop.
     <Modal
       opened={opened}
       onClose={onClose}
@@ -44,8 +45,11 @@ export function DialogShell({
       withCloseButton={!locked}
       closeOnEscape={!locked}
       closeOnClickOutside={!locked}
-      // Mantine's × has no accessible name. "Close dialog" never collides with a footer
-      // button named "Close".
+      // Mantine's × has no accessible name, so it gets one here.
+      // PLAYGROUND-CHALLENGE: the × is named "Close dialog" and the Contact card footer
+      // button "Close", so a non-exact name match ("Close") finds both: trains
+      // { exact: true } and strict-mode errors. Page design: names set in the phase 2 plan,
+      // both are natural labels in real apps.
       closeButtonProps={{ 'aria-label': 'Close dialog' }}
     >
       {children}
