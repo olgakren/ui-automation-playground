@@ -226,10 +226,20 @@ test.describe('On hover', () => {
 //
 // Every focus or pointer move below is followed by runFor and an aria-expanded check before
 // the next step. With the clock paused, a timer scheduled by one move (floating-ui checks a
-// blur in a setTimeout(0); the pointer's hover state settles on a timer too) would otherwise
-// stay pending and fire during a later step, so that step could pass or fail for the wrong
-// reason.
+// blur in a setTimeout(0)) would otherwise stay pending and fire during a later step, so that
+// step could pass or fail for the wrong reason.
+//
+// Viewport: at the default 1280x720, Tab from "Delivery terms" to "Edit nickname" scrolls the
+// page (about 275 px). The card is position: fixed and follows its trigger when floating-ui
+// next updates (on runFor), so it moves out from under a resting pointer, and whether the
+// card counts as hovered then depends on when Chromium updates :hover / fires mouseleave. The
+// pointer tests below were flaky for that reason. A taller viewport keeps Tab out from
+// scrolling, and tabOutOfCard asserts the page did not scroll, so a layout change that brings
+// the scroll back fails loudly instead of flaking. Placement tests keep the default viewport:
+// their positions are specified there.
 test.describe('On hover, by keyboard', () => {
+  test.use({ viewport: { width: 1280, height: 1200 } })
+
   const card = (page: Page) => popover(page, 'Shipping info')
   const link = (page: Page) => trigger(page, 'Shipping info')
   const deliveryTerms = (page: Page) => card(page).getByRole('button', { name: 'Delivery terms' })
@@ -257,10 +267,17 @@ test.describe('On hover, by keyboard', () => {
     await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
   }
 
-  // Tab from "Delivery terms" on to the next control after the card.
+  // The tests' tsconfig has no DOM lib, so window is reached through globalThis.
+  const scrollY = (page: Page) =>
+    page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY)
+
+  // Tab from "Delivery terms" on to the next control after the card. The page must not scroll
+  // (see the viewport note above): a scroll moves the fixed card away from the pointer.
   async function tabOutOfCard(page: Page) {
+    const before = await scrollY(page)
     await page.keyboard.press('Tab')
     await expect(trigger(page, 'Edit nickname')).toBeFocused()
+    await expect.poll(() => scrollY(page)).toBe(before)
   }
 
   // A timed close: past the close delay, then past the transition (two steps, see hoverToOpen).
