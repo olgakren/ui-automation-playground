@@ -119,6 +119,7 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 - **Page task** (also layout, components, theme and routes-structure tasks): page-builder → test-writer → (testability findings → page-builder → test-writer with every testability change listed, findings or not) → reviewer → PR.
 - **Infra task** (a task that changes no UI: build, deploy, test server, config, dependencies): the main session makes the change itself → test-writer adds a test for each listed testability change → (testability findings → main session fixes → test-writer) → reviewer → PR.
 - A library quirk may stay as a PLAYGROUND-CHALLENGE only when fixing it is unsafe or impossible (rule 4): page-builder says why in the challenge comment, the reviewer checks the reason, and the PR lists it. A library default kept on purpose is page design, not a quirk: its comment says so and why.
+- A test that asserts an overlay stays open, stays closed, or that an action did nothing first advances `page.clock` (installed before `page.goto`) past the delay or timeout plus its transition; test-writer writes it so, the reviewer blocks a missing or too-short advance (rule 8).
 - Every testability change has an e2e test, and every assertion meant to rely on it fails without it; the reviewer checks this on a build without the change, assertion by assertion. The PR lists change → test → assertions (rule 13). A rule that gives an agent or the PR a new duty is written into that agent's file, this section or the PR template in the same task (rule 15).
 
 ## 9. Rules and checks

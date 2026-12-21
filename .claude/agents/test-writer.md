@@ -26,6 +26,7 @@ Steps:
 3. Write `tests/e2e/<page-slug>.spec.ts`:
    - Locators: `getByRole`, `getByLabel`, `getByPlaceholder`, `getByText`, in that order of preference. CSS/XPath only when nothing else works, with a comment why.
    - Web-first assertions only. No `waitForTimeout`.
+   - Rule 8: before asserting that an overlay stays open, stays closed, or that an action did nothing, install `page.clock` before `page.goto` and `runFor` past the delay or timeout plus its transition. Otherwise an element that is already closing (or about to open) passes.
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
 
