@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Every popover is portalled outside `main` and is a dialog named after its trigger
-// (aria-labelledby points at the trigger button). Tests reach it from `page`, never scoped
-// to a section: that is the point of the page's portal challenge.
+// Every popover is a dialog named after its trigger (aria-labelledby points at the trigger
+// button). The click popovers are portalled outside `main`, so tests reach them from `page`,
+// never scoped to a section: that is the point of the page's portal challenge.
 const trigger = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const popover = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
 
@@ -77,31 +77,35 @@ test.describe('Placement', () => {
       // The popover is portalled: it is not inside main, next to its trigger.
       await expect(page.getByRole('main').getByRole('dialog')).toHaveCount(0)
 
-      const t = await button.boundingBox()
-      const d = await dropdown.boundingBox()
-      if (!t || !d) throw new Error('trigger or dropdown has no bounding box')
-      const tCenterX = t.x + t.width / 2
-      const tCenterY = t.y + t.height / 2
-      const dCenterX = d.x + d.width / 2
-      const dCenterY = d.y + d.height / 2
-      switch (side) {
-        case 'Top':
-          expect(d.y + d.height).toBeLessThanOrEqual(t.y)
-          expect(Math.abs(dCenterX - tCenterX)).toBeLessThan(2)
-          break
-        case 'Bottom':
-          expect(d.y).toBeGreaterThanOrEqual(t.y + t.height)
-          expect(Math.abs(dCenterX - tCenterX)).toBeLessThan(2)
-          break
-        case 'Right':
-          expect(d.x).toBeGreaterThanOrEqual(t.x + t.width)
-          expect(Math.abs(dCenterY - tCenterY)).toBeLessThan(2)
-          break
-        case 'Left':
-          expect(d.x + d.width).toBeLessThanOrEqual(t.x)
-          expect(Math.abs(dCenterY - tCenterY)).toBeLessThan(2)
-          break
-      }
+      // floating-ui positions the dropdown after it mounts (it can sit at 0,0 for a frame),
+      // so the position check retries until it holds.
+      await expect(async () => {
+        const t = await button.boundingBox()
+        const d = await dropdown.boundingBox()
+        if (!t || !d) throw new Error('trigger or dropdown has no bounding box')
+        const tCenterX = t.x + t.width / 2
+        const tCenterY = t.y + t.height / 2
+        const dCenterX = d.x + d.width / 2
+        const dCenterY = d.y + d.height / 2
+        switch (side) {
+          case 'Top':
+            expect(d.y + d.height).toBeLessThanOrEqual(t.y)
+            expect(Math.abs(dCenterX - tCenterX)).toBeLessThan(2)
+            break
+          case 'Bottom':
+            expect(d.y).toBeGreaterThanOrEqual(t.y + t.height)
+            expect(Math.abs(dCenterX - tCenterX)).toBeLessThan(2)
+            break
+          case 'Right':
+            expect(d.x).toBeGreaterThanOrEqual(t.x + t.width)
+            expect(Math.abs(dCenterY - tCenterY)).toBeLessThan(2)
+            break
+          case 'Left':
+            expect(d.x + d.width).toBeLessThanOrEqual(t.x)
+            expect(Math.abs(dCenterY - tCenterY)).toBeLessThan(2)
+            break
+        }
+      }).toPass()
     })
   }
 
@@ -209,6 +213,87 @@ test.describe('On hover', () => {
     await page.clock.runFor(USER_WAIT)
     await expect(card(page)).toBeHidden()
     await expect(page.getByRole('status', { name: 'On hover' })).toHaveText('Nothing opened yet')
+  })
+})
+
+// The hover card also opens on keyboard focus of its trigger, and its "Delivery terms" button
+// comes right after "Shipping info" in the Tab order, so a keyboard user can reach it.
+test.describe('On hover, by keyboard', () => {
+  const card = (page: Page) => popover(page, 'Shipping info')
+  const link = (page: Page) => trigger(page, 'Shipping info')
+  const deliveryTerms = (page: Page) => card(page).getByRole('button', { name: 'Delivery terms' })
+  const status = (page: Page) => page.getByRole('status', { name: 'On hover' })
+
+  // Focus opens the card through the same timed path as hover (see hoverToOpen above).
+  async function focusToOpen(page: Page) {
+    await link(page).focus()
+    await page.clock.runFor(HOVER_WAIT)
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeVisible()
+  }
+
+  // Tab from the trigger into the card.
+  async function tabIntoCard(page: Page) {
+    await focusToOpen(page)
+    await page.keyboard.press('Tab')
+    await expect(deliveryTerms(page)).toBeFocused()
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await gotoWithPausedClock(page)
+  })
+
+  test('Tab from the focused trigger moves into the hover card', async ({ page }) => {
+    await tabIntoCard(page)
+    // Stays open while focus is inside: past the close delay and a close transition.
+    await page.clock.runFor(HOVER_WAIT)
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeVisible()
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('Shift+Tab from the card goes back to the trigger and the card stays open', async ({
+    page,
+  }) => {
+    await tabIntoCard(page)
+    await page.keyboard.press('Shift+Tab')
+    await expect(link(page)).toBeFocused()
+
+    await page.clock.runFor(HOVER_WAIT)
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeVisible()
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('Tab out of the card moves on to Edit nickname and the card closes', async ({ page }) => {
+    await tabIntoCard(page)
+    await page.keyboard.press('Tab')
+    await expect(trigger(page, 'Edit nickname')).toBeFocused()
+
+    await page.clock.runFor(HOVER_WAIT)
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'false')
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeHidden()
+  })
+
+  test('Enter on Delivery terms reports it in the status', async ({ page }) => {
+    await tabIntoCard(page)
+    await expect(status(page)).toHaveText('Nothing opened yet')
+    await page.keyboard.press('Enter')
+    await expect(status(page)).toHaveText('Opened: Delivery terms')
+  })
+
+  test('Escape inside the card closes it and returns focus to the trigger', async ({ page }) => {
+    await tabIntoCard(page)
+    await page.keyboard.press('Escape')
+    await expect(link(page)).toBeFocused()
+
+    await page.clock.runFor(HOVER_WAIT)
+    await expect(link(page)).toHaveAttribute('aria-expanded', 'false')
+    await page.clock.runFor(USER_WAIT)
+    await expect(card(page)).toBeHidden()
+    await expect(status(page)).toHaveText('Nothing opened yet')
   })
 })
 

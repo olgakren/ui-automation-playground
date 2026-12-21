@@ -9,10 +9,11 @@ import {
   Text,
   TextInput,
   Title,
+  useHoverCardContext,
   type FloatingPosition,
 } from '@mantine/core'
 import { useWindowEvent } from '@mantine/hooks'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 
 const INITIAL_NICKNAME = 'quiet_heron'
 
@@ -160,6 +161,22 @@ function NicknamePopover({
   )
 }
 
+/**
+ * Mantine closes a focus-opened HoverCard when focus leaves its target, but not when focus
+ * leaves the card itself, so after Tab past the card's last button it would stay open.
+ * This closes it (after the card's close delay) once focus leaves both the card and its
+ * target. Both sit in the card's parent element, because the card is not portalled.
+ */
+function ShippingCardDropdown({ children }: { children: ReactNode }) {
+  const { closeDropdown } = useHoverCardContext()
+  const closeWhenFocusLeaves = (event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget
+    const parent = event.currentTarget.parentElement
+    if (!(next instanceof Node && parent?.contains(next))) closeDropdown()
+  }
+  return <HoverCard.Dropdown onBlur={closeWhenFocusLeaves}>{children}</HoverCard.Dropdown>
+}
+
 export default function PopoverPage() {
   const [opened, setOpened] = useState<string | null>(null)
   const [nickname, setNickname] = useState(INITIAL_NICKNAME)
@@ -172,11 +189,12 @@ export default function PopoverPage() {
         form inside.
       </Text>
 
-      {/* PLAYGROUND-CHALLENGE: every popover below renders in a portal at the end of the page,
-          not next to its trigger. Each one is a dialog named by its trigger (for example,
-          dialog "Top"): trains locating overlays by role and name from the page, not by DOM
-          nesting or inside the section. Page design: Mantine's default, kept because real
-          apps render overlays the same way. */}
+      {/* PLAYGROUND-CHALLENGE: the placement and nickname popovers render in a portal at the
+          end of the page, not next to their trigger. Every popover on the page, the hover card
+          included, is a dialog named by its trigger (for example, dialog "Top"): trains
+          locating overlays by role and name from the page, not by DOM nesting or inside the
+          section. Page design: Mantine's default, kept because real apps render overlays the
+          same way. The hover card is not portalled so that keyboard users can Tab into it. */}
       <Section
         title="Placement"
         description="Click a button to open a popover on that side of it. Click it again, click outside or press Escape to close it."
@@ -213,20 +231,31 @@ export default function PopoverPage() {
             inside an overlay that exists only while hovered. Page design: delayed hover cards
             are common in real apps, and both delays are shown above. */}
         <div>
-          <HoverCard openDelay={300} closeDelay={200} position="bottom-start" withArrow shadow="md">
+          {/* Not portalled: the card renders right after its trigger in the DOM, so when it is
+              opened by focus, Tab moves from "Shipping info" into the card to "Delivery terms".
+              Fixed positioning keeps it from being clipped by the section's overflow: hidden. */}
+          <HoverCard
+            openDelay={300}
+            closeDelay={200}
+            position="bottom-start"
+            withArrow
+            shadow="md"
+            withinPortal={false}
+            floatingStrategy="fixed"
+          >
             <HoverCard.Target>
               <Anchor component="button" type="button">
                 Shipping info
               </Anchor>
             </HoverCard.Target>
-            <HoverCard.Dropdown>
+            <ShippingCardDropdown>
               <Stack gap="xs">
                 <Text size="sm">Orders ship within 2 business days from the Northfield depot.</Text>
                 <Button size="xs" variant="light" onClick={() => setOpened('Delivery terms')}>
                   Delivery terms
                 </Button>
               </Stack>
-            </HoverCard.Dropdown>
+            </ShippingCardDropdown>
           </HoverCard>
         </div>
       </Section>
