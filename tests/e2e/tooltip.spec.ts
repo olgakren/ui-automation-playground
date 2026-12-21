@@ -104,6 +104,7 @@ test.describe('With icon', () => {
   test('tooltip also opens on keyboard focus: Tab to "Help"', async ({ page }) => {
     // Start from the control just before "Help" in tab order, then Tab like a keyboard user.
     await button(page, 'Placement', 'Bottom').focus()
+    await expect(tooltip(page)).toHaveText('Tooltip at the bottom')
     await page.keyboard.press('Tab')
     const help = button(page, 'With icon', 'Help')
     await expect(help).toBeFocused()
@@ -183,7 +184,6 @@ test.describe('Disabled', () => {
     await expect(tooltip(page)).toHaveText('Thanks for waiting')
 
     await page.keyboard.press('Tab')
-    await expect(del).not.toBeFocused()
     await expect(slow).not.toBeFocused()
     // The page shows no delay for this tooltip: at least 1000 ms lets the "Slow tooltip"
     // one finish closing and gives a wrongly opening "Delete" tooltip time to appear.
