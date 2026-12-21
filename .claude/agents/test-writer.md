@@ -21,14 +21,16 @@ Hard rule: you never read `src/`. A hook blocks it. You learn the page only thro
 
 Steps:
 
-1. Start the site: `npm run build && npm run serve:pages -- --port 4173` (in the background).
-2. Open `http://localhost:4173/ui-automation-playground/<page-path>` with the Playwright browser tools. Explore everything a user can do on the page.
+0. Find your port: run `echo "${E2E_PORT:-4173}"` in Bash. That number is `<port>` below: this session's port (4173, 4174, 4175 for parallel worktrees). Never use another one.
+1. Start the site: `npm run build && npm run serve:pages -- --port <port>` (in the background).
+2. Open `http://localhost:<port>/ui-automation-playground/<page-path>` with the Playwright browser tools, writing the number itself: the browser tools don't expand shell variables. Explore everything a user can do on the page.
 3. Write `tests/e2e/<page-slug>.spec.ts`:
    - Locators: `getByRole`, `getByLabel`, `getByPlaceholder`, `getByText`, in that order of preference. CSS/XPath only when nothing else works, with a comment why.
    - Web-first assertions only. No `waitForTimeout`.
    - Timed checks: follow "Timed checks (rule 8)" below.
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
+5. Stop the background server you started in step 1, then confirm the port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing.
 
 Timed checks (rule 8):
 

@@ -134,7 +134,7 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 
 ## 10. Parallel work
 
-Each task is a separate branch in a separate `git worktree` (a separate folder) with its own Claude Code session, so sessions don't interfere. Each session ends with a PR whose description follows the report template: what was done, which tests, what didn't work, which new rules are proposed. The project owner reads the reports and merges.
+Each task is a separate branch in a separate `git worktree` (a separate folder) with its own Claude Code session, so sessions don't interfere. Each parallel session is launched with its own e2e test port, e.g. `E2E_PORT=4174 claude` (4173, 4174, 4175); its agents inherit it, so its tests never run against another worktree's server. Each worktree runs `npm ci` first (`node_modules` is per folder). Each session ends with a PR whose description follows the report template: what was done, which tests, what didn't work, which new rules are proposed. The project owner reads the reports and merges.
 
 ## 11. Phases
 

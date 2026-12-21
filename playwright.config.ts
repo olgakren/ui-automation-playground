@@ -1,6 +1,13 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+// Each parallel worktree session sets its own port (E2E_PORT=4174 claude), so `reuseExistingServer`
+// never picks up another worktree's build. Unset or empty → 4173, as before. A set but invalid value
+// throws instead of falling back: a silent 4173 could run green against another worktree's server.
+const rawPort = process.env.E2E_PORT
+const PORT = rawPort ? Number(rawPort) : 4173
+if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) {
+  throw new Error(`E2E_PORT must be an integer from 1024 to 65535, got "${rawPort}"`)
+}
 
 export default defineConfig({
   testDir: './tests/e2e',

@@ -5,16 +5,16 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 
 ## Commands
 
-| Command               | What it does                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`         | Dev server at http://localhost:5173/ui-automation-playground/                         |
-| `npm run build`       | Typecheck + production build into `dist/` (plus one `.html` per route and `404.html`) |
-| `npm run lint`        | oxlint                                                                                |
-| `npm run typecheck`   | TypeScript, whole project                                                             |
-| `npm run check:tests` | Project rules for tests that a linter can't check (`scripts/check-tests.mjs`)         |
-| `npm run serve:pages` | Serve `dist/` like GitHub Pages (real 404s), port 4173                                |
-| `npm run test:e2e`    | Playwright against the production build (`serve:pages`, port 4173)                    |
-| `npm run format`      | Prettier                                                                              |
+| Command               | What it does                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`         | Dev server at http://localhost:5173/ui-automation-playground/                                                                                                                               |
+| `npm run build`       | Typecheck + production build into `dist/` (plus one `.html` per route and `404.html`)                                                                                                       |
+| `npm run lint`        | oxlint                                                                                                                                                                                      |
+| `npm run typecheck`   | TypeScript, whole project                                                                                                                                                                   |
+| `npm run check:tests` | Project rules for tests that a linter can't check (`scripts/check-tests.mjs`)                                                                                                               |
+| `npm run serve:pages` | Serve `dist/` like GitHub Pages (real 404s); `-- --port <n>`, default 4173                                                                                                                  |
+| `npm run test:e2e`    | Playwright against the production build (`serve:pages`) on `$E2E_PORT`, default 4173. Each parallel worktree session gets its own port at launch: `E2E_PORT=4174 claude`; agents inherit it |
+| `npm run format`      | Prettier                                                                                                                                                                                    |
 
 ## Structure
 
