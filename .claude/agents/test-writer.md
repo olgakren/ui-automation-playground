@@ -26,8 +26,17 @@ Steps:
 3. Write `tests/e2e/<page-slug>.spec.ts`:
    - Locators: `getByRole`, `getByLabel`, `getByPlaceholder`, `getByText`, in that order of preference. CSS/XPath only when nothing else works, with a comment why.
    - Web-first assertions only. No `waitForTimeout`.
+   - Timed checks: follow "Timed checks (rule 8)" below.
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
+
+Timed checks (rule 8):
+
+- Scope: an assertion that an overlay stays open, stays closed, or that an action did nothing, where the page runs a delay, timeout or transition there (overlay open/close, auto-dismiss, hover delay, focus move). Without a clock, an element that is already closing (or about to open) passes. Checks with nothing timed need no clock.
+- Setup: `await page.clock.install({ time: T })` before `page.goto`, then `await page.clock.pauseAt(T + 60_000)` right after it. The gap must be longer than any page load: `pauseAt` throws "Cannot fast-forward to the past" if its target has already passed. `install()` alone lets time keep running in real time; only a paused clock moves solely on `runFor`.
+- Before that assertion, `await page.clock.runFor(ms)` with ms = the delay or duration shown on the page plus 1000, or at least 1000 if the page shows none.
+- With the clock paused, transitions move only on `runFor`: after a user's open or close (click, Escape, hover), `runFor(1000)` before asserting on it; after a timed one (auto-close, open delay), `runFor` the shown value plus 1000 (at least 1000 if none is shown); or `toBeVisible` / `toBeHidden` hangs until timeout.
+- Exception, "not yet happened": a check made on purpose before its own delay or timeout ends (a tooltip not visible yet, a toast still visible before its duration) skips the margin. It needs the paused clock, and the same test then advances past the delay and asserts that the event happens. The open of an element whose own timer is already running (a toast with a duration) counts as "not yet": advance less than its duration before asserting it opened.
 
 For an infra change, add the tests to `tests/e2e/shell.spec.ts`, or to the spec of the page it affects.
 

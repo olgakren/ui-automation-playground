@@ -17,6 +17,7 @@ While building:
 - Prefer Mantine components. Give every interactive element an accessible name (label, aria-label, or visible text).
 - Each intentional difficulty for testers gets a `// PLAYGROUND-CHALLENGE: <what it trains>` comment.
 - Library behaviour that gets in a tester's way (for example, a Mantine quirk): fix it first. Mark it as a PLAYGROUND-CHALLENGE only if fixing it is unsafe or impossible, and say in the comment why it wasn't fixed (rule 4). A library default you keep on purpose is page design, not a quirk: the comment says "page design" and why, and needs no fix reason.
+- Rule 8: a delay or timeout whose total with its transition is longer than 1000 ms (open delay, auto-dismiss, duration) is shown on the page (in a label, text or setting), because blind tests advance the clock by the shown value plus 1000 ms. Shorter ones may stay hidden.
 - Keep sample data realistic but invented (no real people, emails or companies).
 
 When done:
