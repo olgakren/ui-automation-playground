@@ -39,18 +39,19 @@
 **Files:** `playwright.config.ts`, `.claude/agents/test-writer.md`, `.claude/agents/reviewer.md`, `CLAUDE.md` (Commands table only, not Rules).
 
 - [x] `playwright.config.ts`: port from `E2E_PORT`; unset or empty → 4173; set but not an integer 1024–65535 → throws (owner-approved, so a typo can't silently fall back to another worktree's 4173). `serve-pages` already takes `--port`.
-- [ ] test-writer: both the serve command (step 1) and the browser URL (step 2) use `$E2E_PORT` (default 4173); it stops its background server when done.
-- [ ] reviewer: run the throwaway rule-13 copy with `CI=1 E2E_PORT=<session port + 100>`, so it never collides with the session's own server.
-- [ ] Each parallel session uses its own port (4173, 4174, 4175), set at launch: `E2E_PORT=4174 claude` in that worktree; the agents it starts inherit it. The CLAUDE.md Commands row for `test:e2e` says so.
-- [ ] No testability change → no test-writer step. Verify: `E2E_PORT=4174 npm run test:e2e` passes while another server is up on 4173.
+- [x] test-writer: step 0 reads `$E2E_PORT` (default 4173) in Bash; the serve command (step 1) and the browser URL (step 2) use that number, since the browser tools don't expand variables; it stops its background server when done.
+- [x] reviewer: run the throwaway rule-13 copy with `CI=1 E2E_PORT=<session port + 100>`, so it never collides with the session's own server.
+- [x] Each parallel session uses its own port (4173, 4174, 4175), set at launch: `E2E_PORT=4174 claude` in that worktree; the agents it starts inherit it. The CLAUDE.md Commands row for `test:e2e` says so.
+- [x] No testability change → no test-writer step. Verify: `E2E_PORT=4174 npm run test:e2e` passes while another server is up on 4173.
 
 ### Task P2: `@mantine/notifications` dependency
 
 **Files:** `package.json`, `package-lock.json`.
 
-- [ ] `npm install @mantine/notifications` at the version matching `@mantine/core` 9.9.x.
-- [ ] Nothing else: the Toastr page imports the styles and renders its own `<Notifications />` (Task 4), so `main.tsx` stays untouched and toasts do not survive navigation.
-- [ ] No testability change → no test-writer step. Verify: all four checks green.
+- [x] `npm install @mantine/notifications@9.9.1` (its peer dependency requires exactly `@mantine/core` 9.9.1); saved as `^9.9.1`, like core.
+- [x] Nothing else: the Toastr page imports the styles and renders its own `<Notifications />` (Task 4), so `main.tsx` stays untouched and toasts do not survive navigation.
+- [x] No testability change → no test-writer step. Verify: all four checks green.
+- [x] The three open Toastr points are verified (see Task 4, "Verified in P2").
 
 ---
 
@@ -142,23 +143,30 @@
 
 **PLAYGROUND-CHALLENGEs:**
 
-- Toasts close by themselves after the duration, and hovering pauses the timer (exact scope, one toast or all, as Mantine does it, checked when building and written into the comment): trains a fake clock instead of waits, and that `hover()` changes behaviour. Page design: Mantine defaults, kept because real toasts behave so.
-- At most 3 toasts are visible; the rest queue and appear as others close: trains `toHaveCount` and queue behaviour. Page design.
+- Toasts close by themselves after the duration. Hovering any toast pauses all toasts in every position, and leaving restarts each timer at its full duration: trains a fake clock instead of waits, and that `hover()` changes behaviour beyond the hovered element. Page design: Mantine default `pauseResetOnHover="all"`, kept because it is the library's standard behaviour and a less obvious one to test.
+- At most 3 toasts are visible per position (`limit` counts each position on its own); the rest queue and appear as others in that position close: trains `toHaveCount` and queue behaviour. Page design.
 - Toasts with the same text stack: trains `filter` / `nth` on `getByRole('alert')`. Page design.
 - With "Close on click" off, clicking a toast does nothing: trains asserting a non-event. Our own behaviour (Mantine has no click-to-close; `onClick` → `notifications.hide(id)`).
 
-Unverified until P2 is installed: per-toast `position`, whether `limit` is per position or global, hover-pause scope. page-builder checks these first. If Mantine works differently, page-builder simplifies or drops that control (and its challenge and tests) rather than building a custom implementation, and records the decision in the PR.
+Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, and a throwaway browser probe for points 1–3):
+
+- **Position per toast: yes** (`node_modules/@mantine/notifications/esm/notifications.store.mjs`, `getDistributedNotifications`: `item.position || defaultPosition`). `notifications.show({ position })` puts the toast in that position's container; without it, the `<Notifications position>` default applies. The "Position" select sets `position` on each toast.
+- **`limit`: per position** (same function: groups by position, then `index < limit` per group). With `limit={2}` and 3 toasts in each of two positions, 4 were visible (2 per position) and 1 per position queued. The queue test keeps all its toasts in one position.
+- **Hover pause: all toasts, by default** (`node_modules/@mantine/notifications/esm/Notifications.mjs`: default `pauseResetOnHover: "all"` → `paused: hoveredCount > 0` for every toast; `NotificationContainer.mjs` `handleAutoClose` sets a new full `setTimeout`): hovering one toast paused a toast in another position too. `"notification"` pauses only the hovered one. Leaving restarts the timer at the full duration (a reset, not a resume). Focus does **not** pause in the default layout: the focus/blur handlers exist only when `layout="stacked"` (`NotificationContainer.mjs`, `handleFocusCapture = isStackedLayout ? …`). The page keeps the default layout, so keyboard-only users cannot pause a toast; page-builder may note that as page design.
+- Other defaults page-builder should know: exit/enter transition 250 ms (hidden, within rule 8's 1000 ms cap); `autoClose` default 4000 ms (the page always sets its own); `allowDragDismiss` and `allowScrollDismiss` default `true` (a pointer drag, mouse or touch, of more than about 35% of the toast's width or a fast flick, or a horizontal wheel scroll over a toast, dismisses it). page-builder decides whether to keep them; if kept, it is page design per rule 4.
+- Layout: keep the configurator form out of all six toast areas at 1280×720. A toast that appears under a resting pointer can get `mouseenter` and, with `"all"`, pause every toast, which would break the timing tests.
 
 **Tests** (`tests/e2e/toastr.spec.ts`), paused clock (install before `goto`, `pauseAt` after) in every timing test:
 
 - `shows a toast with the chosen type, title and message`.
-- `toast appears in the chosen position` — boundingBox in the chosen viewport corner/edge, for each of the 6.
+- `toast appears in the chosen position` — for each of the 6, poll the toast's boundingBox (`expect.poll` or `toPass`) until it sits in the chosen viewport corner/edge: toasts slide in over a 250 ms CSS transition that runs in real time, not on the fake clock.
 - `toast closes after its duration` — duration 1000, paused clock: `runFor(900)` → still visible ("not yet" exception); `runFor(1100)` → hidden.
 - `duration 0 keeps the toast` — `runFor(10000)` → still visible.
-- `hover pauses auto close` — duration 1000: hover the toast, `runFor(2000)` → still visible; move the pointer away, `runFor(2000)` → hidden (adjusted to the confirmed pause scope).
+- `hovering one toast pauses all` — duration 1000, two toasts in different positions (Top left, Bottom right): hover one, `runFor(2000)` → both still visible; move the pointer away, `runFor(2000)` → both hidden.
 - `close on click` — on: click, `runFor(1000)` → hidden; off (duration 0): click, `runFor(1000)` → still visible.
 - `close button` — shown → "Close toast" closes it; off → no "Close toast" button.
-- `only 3 toasts at once, the rest queue` — duration 0, titles "Toast 1"–"Toast 5": show 5, `runFor(1000)` → count 3, "Toast 4" not visible; close "Toast 1", `runFor(1000)` → "Toast 1" hidden, "Toast 4" visible, count 3.
+- `only 3 toasts at once per position, the rest queue` — duration 0, all Top right, titles "Toast 1"–"Toast 5": show 5, `runFor(1000)` → count 3, "Toast 4" not visible; close "Toast 1", `runFor(1000)` → "Toast 1" hidden, "Toast 4" visible, count 3.
+- `the limit counts each position on its own` — duration 0: 3 toasts Top right and 1 Bottom left → 4 visible.
 - `counter counts every shown toast and survives Clear all`.
 
 ### Task 5: Tooltip (`overlays/tooltip`) — Mantine `Tooltip`
