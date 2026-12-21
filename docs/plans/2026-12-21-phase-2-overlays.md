@@ -38,7 +38,7 @@
 
 **Files:** `playwright.config.ts`, `.claude/agents/test-writer.md`, `.claude/agents/reviewer.md`, `CLAUDE.md` (Commands table only, not Rules).
 
-- [ ] `playwright.config.ts`: `const PORT = Number(process.env.E2E_PORT) || 4173` (`serve-pages` already takes `--port`).
+- [x] `playwright.config.ts`: port from `E2E_PORT`; unset or empty → 4173; set but not an integer 1024–65535 → throws (owner-approved, so a typo can't silently fall back to another worktree's 4173). `serve-pages` already takes `--port`.
 - [ ] test-writer: both the serve command (step 1) and the browser URL (step 2) use `$E2E_PORT` (default 4173); it stops its background server when done.
 - [ ] reviewer: run the throwaway rule-13 copy with `CI=1 E2E_PORT=<session port + 100>`, so it never collides with the session's own server.
 - [ ] Each parallel session uses its own port (4173, 4174, 4175), set at launch: `E2E_PORT=4174 claude` in that worktree; the agents it starts inherit it. The CLAUDE.md Commands row for `test:e2e` says so.
