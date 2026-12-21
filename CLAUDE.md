@@ -47,7 +47,7 @@ One task = one branch = one PR. Never commit to `main` directly.
 5. No backend and no calls to external services. State lives in React state or `localStorage`.
 6. Everything in the repository is in English: UI text, comments, docs, commit messages.
 7. Tests never import from `src/`. _(enforced by `npm run check:tests`)_
-8. No fixed waits in tests (`waitForTimeout`; enforced by `npm run check:tests`). Use web-first assertions. Before asserting that an overlay stays open, stays closed, or that an action did nothing, advance `page.clock` (installed before `page.goto`) with `runFor` past the delay or timeout plus its transition.
+8. No fixed waits in tests (`waitForTimeout`; enforced by `npm run check:tests`). Use web-first assertions. An assertion that an overlay stays open, stays closed, or that an action did nothing, where the page runs a delay, timeout or transition, first advances a paused `page.clock` past that timing, so an element already closing or about to open can't pass. No hidden delay or timeout plus its transition that a test depends on exceeds 1000 ms in total. Procedure: `.claude/agents/test-writer.md`, "Timed checks (rule 8)".
    _Why: 2026-12-19 — Datepicker: scrollTop checks after close passed without the change; 2026-12-21 — phase 2 plan review: "stays open" / "click does nothing" checks on Dialog, Popover and Toastr would pass during the exit transition._
 9. A task is not done until `lint`, `typecheck`, `check:tests` and `test:e2e` all pass locally.
 10. A page task changes only its own page folder and its own test file. Changes to layout, routes structure, theme or dependencies are a separate task.

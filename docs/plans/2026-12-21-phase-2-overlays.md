@@ -19,7 +19,7 @@
 - Every intentional difficulty: `// PLAYGROUND-CHALLENGE: <what it trains>` plus, per rule 4, either "page design" and why, or (library quirk) why it was not fixed. The challenges below are all page design or our own behaviour; a library quirk found while building is fixed if it can be, otherwise marked with its reason and listed in the PR.
 - Mantine first (rule 11); the only new dependency in this phase is `@mantine/notifications` (design doc section 6 lists Mantine notifications).
 - Sample data invented (rule 12). UI text in English (rule 6).
-- Tests: no `waitForTimeout` (rule 8). Every "still open" / "nothing happened" assertion uses a fake clock: `page.clock.install()` **before** `page.goto`, then `page.clock.runFor(ms)` past the delay plus the exit transition before asserting. While the clock is installed, Mantine transitions advance only on `runFor`, so every open or close in such a test is followed by `runFor(500)` before its `toBeVisible` / `toBeHidden`.
+- Tests: no `waitForTimeout` (rule 8). Every "still open" / "nothing happened" assertion on timed behaviour, and every "not yet" check before a delay ends, follows "Timed checks (rule 8)" in `.claude/agents/test-writer.md`: `install({ time: T })` before `goto`, `pauseAt(T + 60_000)` right after `goto`. Stays-open / stays-closed / did-nothing checks `runFor` the shown value plus 1000 (at least 1000) before the assertion; "not yet" checks follow the exception there (no margin, then advance past the delay and assert the event). With the clock paused, a user's open or close is followed by `runFor(1000)`, a timed one by the shown value plus 1000, before its `toBeVisible` / `toBeHidden`.
 - Positions are asserted with `boundingBox()` relative to the trigger (or viewport for toasts), at the default 1280×720 viewport; layouts leave room on every side so nothing flips.
 - Done = `lint`, `typecheck`, `check:tests`, `test:e2e` pass locally (rule 9).
 
@@ -80,7 +80,7 @@
 - `name dialog returns the typed value` — "Name" is focused on open; type, "Save" → "Returned: <name>".
 - `name dialog reports cancel` — for each of "Cancel", Escape, backdrop click → "Dialog was cancelled".
 - `dismissible dialog closes by Escape, backdrop and "Close dialog"` — three cases.
-- `locked dialog stays open on Escape and backdrop` — clock installed before `goto`; open, `runFor(500)`; Escape, `runFor(1000)` → still visible; same for backdrop; "I understand", `runFor(500)` → hidden.
+- `locked dialog stays open on Escape and backdrop` — paused clock; open, `runFor(1000)`; Escape, `runFor(1000)` → still visible; same for backdrop; "I understand", `runFor(1000)` → hidden.
 
 ### Task 2: Window (`overlays/window`) — built from Mantine `Paper` + `Portal` (Mantine has no window component)
 
@@ -89,6 +89,7 @@
 - Button "Open feedback window" → non-modal window "Send feedback" (`role="dialog"`, `aria-modal="false"`, `aria-labelledby` its title) fixed bottom-right, with inputs "Subject", "Message" and button "Send".
 - Button "Open notes window" → second window "Notes" with read-only text, placed left of the first.
 - Title bar of each window: icon buttons "Minimize" (becomes "Restore"), "Full screen" (becomes "Exit full screen"), "Close".
+- Windows open, close, minimize and restore with no transitions (instant), so Window checks are untimed under rule 8.
 - "Send" closes the window and the page shows "Feedback sent: <subject>". Opening an already open window does nothing.
 
 **PLAYGROUND-CHALLENGEs:**
@@ -123,8 +124,8 @@
 
 - `each placement opens on its side` — 4 cases; dropdown boundingBox above / right of / below / left of the trigger.
 - `click popover closes on Escape and outside click`.
-- `hover card stays open while the pointer is inside it` — clock installed; hover "Shipping info", `runFor(500)` → visible; hover "Delivery terms", `runFor(1000)` → still visible; click it → "Opened: Delivery terms".
-- `hover card closes when the pointer leaves` — move away, `runFor(500)` → hidden.
+- `hover card stays open while the pointer is inside it` — paused clock; hover "Shipping info", `runFor(1000)` → visible; hover "Delivery terms", `runFor(1000)` → still visible; click it → "Opened: Delivery terms".
+- `hover card closes when the pointer leaves` — paused clock; hover "Shipping info", `runFor(1000)` → visible; move away, `runFor(1000)` → hidden.
 - `nickname form saves`.
 - `nickname draft is discarded on Escape and outside click` — page text keeps the old value; reopen → input shows the saved value, not the draft.
 
@@ -148,16 +149,16 @@
 
 Unverified until P2 is installed: per-toast `position`, whether `limit` is per position or global, hover-pause scope. page-builder checks these first. If Mantine works differently, page-builder simplifies or drops that control (and its challenge and tests) rather than building a custom implementation, and records the decision in the PR.
 
-**Tests** (`tests/e2e/toastr.spec.ts`), clock installed before `goto` in every timing test:
+**Tests** (`tests/e2e/toastr.spec.ts`), paused clock (install before `goto`, `pauseAt` after) in every timing test:
 
 - `shows a toast with the chosen type, title and message`.
 - `toast appears in the chosen position` — boundingBox in the chosen viewport corner/edge, for each of the 6.
-- `toast closes after its duration` — duration 1000: `runFor(900)` → visible; `runFor(600)` → hidden.
+- `toast closes after its duration` — duration 1000, paused clock: `runFor(900)` → still visible ("not yet" exception); `runFor(1100)` → hidden.
 - `duration 0 keeps the toast` — `runFor(10000)` → still visible.
-- `hover pauses auto close` — duration 1000: hover the toast, `runFor(2000)` → still visible; move the pointer away, `runFor(1500)` → hidden (adjusted to the confirmed pause scope).
-- `close on click` — on: click, `runFor(500)` → hidden; off (duration 0): click, `runFor(1000)` → still visible.
+- `hover pauses auto close` — duration 1000: hover the toast, `runFor(2000)` → still visible; move the pointer away, `runFor(2000)` → hidden (adjusted to the confirmed pause scope).
+- `close on click` — on: click, `runFor(1000)` → hidden; off (duration 0): click, `runFor(1000)` → still visible.
 - `close button` — shown → "Close toast" closes it; off → no "Close toast" button.
-- `only 3 toasts at once, the rest queue` — duration 0: show 5, `runFor(500)` → count 3; close one, `runFor(500)` → count 3 again.
+- `only 3 toasts at once, the rest queue` — duration 0, titles "Toast 1"–"Toast 5": show 5, `runFor(1000)` → count 3, "Toast 4" not visible; close "Toast 1", `runFor(1000)` → "Toast 1" hidden, "Toast 4" visible, count 3.
 - `counter counts every shown toast and survives Clear all`.
 
 ### Task 5: Tooltip (`overlays/tooltip`) — Mantine `Tooltip`
@@ -166,7 +167,7 @@ Unverified until P2 is installed: per-toast `position`, whether `limit` is per p
 
 - "Placement": buttons "Top", "Right", "Bottom", "Left" with tooltips on that side.
 - "With icon": icon-only button "Help" (`aria-label`) with tooltip "Opens the help center"; a tooltip whose label has an icon plus text "Saved automatically".
-- "With delay": button "Slow tooltip" with `openDelay={1000}`.
+- "With delay": button "Slow tooltip" with `openDelay={1000}`, and the visible hint "Opens after 1 s" next to it, so the blind test-writer knows the boundary.
 - "Disabled": a disabled button "Delete" wrapped so its tooltip "You need edit rights" still shows on hover.
 - All tooltips open on hover and on keyboard focus (`events={{ hover: true, focus: true, touch: false }}`; Mantine's default is hover only, changed for keyboard users).
 
@@ -181,7 +182,7 @@ Unverified until P2 is installed: per-toast `position`, whether `limit` is per p
 - `each placement shows its tooltip on its side` — 4 cases with boundingBox.
 - `icon button tooltip` — hover "Help" → tooltip text.
 - `tooltip also opens on keyboard focus` — Tab to "Help" → tooltip visible.
-- `delayed tooltip appears after a delay` — clock installed; hover; `runFor(500)` → not visible; `runFor(700)` → visible.
+- `delayed tooltip appears after a delay` — paused clock; hover; `runFor(500)` → not visible ("not yet" exception); `runFor(1500)` → visible.
 - `disabled button still explains itself` — button disabled; hover wrapper → tooltip text.
 
 ---
