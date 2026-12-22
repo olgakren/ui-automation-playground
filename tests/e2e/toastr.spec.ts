@@ -246,6 +246,16 @@ test.describe('Duration (ms)', () => {
     }
   })
 
+  // Mantine's up/down buttons are aria-hidden and out of the Tab order, so a plain getByRole would
+  // not see them. The section's own two buttons are listed too: that proves the locator finds buttons.
+  test('has no up and down buttons, which a keyboard could not reach', async ({ page }) => {
+    const section = page.getByRole('region', { name: 'Toast settings' })
+    await expect(section.getByRole('button', { includeHidden: true })).toHaveText([
+      'Show toast',
+      'Clear all',
+    ])
+  })
+
   test('arrow keys change the value and stop at both ends of the range', async ({ page }) => {
     await duration(page).press('ArrowUp')
     await expect(duration(page)).toHaveValue('3001')
@@ -320,6 +330,15 @@ test.describe('Showing a toast', () => {
       await expectClosing(page, shown)
     }
     expect(colors.size, 'each type has its own color').toBe(4)
+  })
+
+  test('spaces around the title are not shown in the toast', async ({ page }) => {
+    await title(page).fill('  Backup finished  ')
+    await showButton(page).click()
+    const shown = toasts(page).getByText('Backup finished')
+    await expect(shown).toBeVisible()
+    // The raw text: toHaveText and getByText ignore spaces at the ends, so they pass either way.
+    expect(await shown.evaluate((el) => el.textContent)).toBe('Backup finished')
   })
 
   for (const name of POSITIONS) {
@@ -438,6 +457,8 @@ test.describe('Closing by pointer', () => {
     expect(await toasts(page).boundingBox()).toEqual(box)
     await page.mouse.up()
     await expectStaysOpen(page, toasts(page))
+    // The pointer rested where the test put it: nothing scrolled under it.
+    expect(await scrollY(page)).toBe(0)
   })
 
   test('a horizontal wheel scroll over a toast does not dismiss it', async ({ page }) => {
@@ -450,6 +471,8 @@ test.describe('Closing by pointer', () => {
     await page.clock.runFor(100)
     for (let i = 0; i < 4; i++) await page.mouse.wheel(box.width * 0.25, 0)
     await expectStaysOpen(page, toasts(page))
+    // The pointer rested where the test put it: nothing scrolled under it.
+    expect(await scrollY(page)).toBe(0)
   })
 })
 
@@ -646,6 +669,8 @@ test.describe('A toast keeps the settings it was shown with', () => {
     // 1100 of the restarted 2000 ms have passed.
     await expectOpen(byItself)
     await expectCloses(page, byItself, 900)
+    // The pointer rested where the test put it: nothing scrolled under it.
+    expect(await scrollY(page)).toBe(0)
   })
 
   test('queued toasts', async ({ page }) => {
@@ -705,6 +730,8 @@ test.describe('A toast keeps the settings it was shown with', () => {
     await expectSameColumn(two)
     await expectCloses(page, two, 900)
     await expect(toasts(page)).toHaveCount(2)
+    // The pointer rested where the test put it: nothing scrolled under it.
+    expect(await scrollY(page)).toBe(0)
   })
 })
 

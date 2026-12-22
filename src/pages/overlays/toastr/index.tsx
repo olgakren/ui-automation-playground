@@ -214,7 +214,8 @@ export default function ToastrPage() {
           duration: trains a fake clock instead of waits, and that hover() changes more than the
           hovered element. Page design: Mantine's default pauseResetOnHover="all", kept because
           it is the library's standard behaviour and a less obvious one to test. Keyboard focus
-          does not pause toasts: also Mantine's default for this layout.
+          does not pause toasts: also Mantine's default for this layout, kept because the
+          tester sets the duration, and 0 keeps a toast open.
           PLAYGROUND-CHALLENGE: at most 3 toasts are visible per position; the rest wait in a
           queue and appear as others in that position close: trains toHaveCount and queue
           behaviour. Page design: a common way to keep toasts from filling the screen.
