@@ -55,7 +55,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 
 **Controls** (one form, so Enter in the field submits too):
 
-- Text input "Recipient", with the visible hint "1–40 characters: Latin letters, digits and common symbols".
+- Text input "Recipient", with the visible hint "Up to 40 characters, no accents or emoji".
 - Button "Download PDF". It saves `delivery-note.pdf`: heading "Delivery note", the line "Recipient: <recipient>", and two or three lines of fixed invented text. No current date in the visible text.
 - Validation on submit, on the trimmed value: empty → "Enter a recipient"; over 40 characters → "Use 40 characters or fewer"; anything outside printable ASCII (space to `~`) → "Use only Latin letters, digits and common symbols". The error is the input's own error (`aria-invalid`, in its description) and goes away on the next edit. The PDF gets the trimmed value.
 - While jsPDF loads, the button reads "Preparing PDF…" and has `aria-disabled="true"`; focus stays on it. A guard in the submit handler (a ref, not state) ignores any second submit: click, Enter on the button, Enter in the field.
@@ -81,13 +81,13 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - After a failed load (aborted request or 404), a second click requests the chunk again and works without a reload, in Chromium. Other browsers may remember the failure, so the error text also mentions a reload.
 - Two downloads in a row arrive in the order they were started.
 
-**Tests** (`tests/e2e/file-download.spec.ts`). A helper collects every `download` event from the start of the test and reads the recipient from each file:
+**Tests** (`tests/e2e/file-download.spec.ts`). A helper collects every `download` event from the start of the test and reads the recipient from each file. Every file counts: one whose recipient can't be read stays in the list as "unreadable", so a leaked invalid download is never skipped:
 
-- `downloads a PDF with the recipient` — recipient with spaces around it and with `(`, `)`, `\` inside; file name `delivery-note.pdf`; the file starts with `%PDF`; it contains the exact escaped, trimmed text inside `(…) Tj`.
+- `downloads a PDF with the recipient` — recipient with spaces around it and with `(`, `)`, `\` inside; file name `delivery-note.pdf`; the file starts with `%PDF`; it contains the exact escaped, trimmed text inside `(…) Tj`, plus `(Delivery note) Tj` and one line of the fixed text.
 - `Enter in the field downloads too`.
 - `accepts 1 and 40 characters`; 40 characters plus spaces around them is also accepted.
-- `rejects an invalid recipient` — for each of: empty, only spaces, 41 characters, Cyrillic, "é", an emoji. The error is shown (`toHaveAccessibleDescription`), and the field is invalid. Then enter a valid recipient and download: the list of downloaded recipients is exactly that one. An invalid click that had started a download would be first in the list.
-- `the error goes away on the next edit`.
+- `rejects an invalid recipient` — for each of: empty, only spaces, 41 characters, Cyrillic, "é", an emoji. The full error sentence is shown (`toHaveAccessibleDescription` with a regex: the description also holds the hint), and the field is invalid. Then enter a valid recipient and download: the list of downloaded recipients is exactly that one. An invalid click that had started a download would be first in the list.
+- `the error goes away on the next edit` — the description is only the hint again.
 - `the PDF library loads only on click` — collect script requests once the page has loaded: none before the click, exactly one after the download. Fails if jsPDF is in the main bundle.
 - `shows that it is loading and ignores a second click` — hold the script request with `page.route`; click; button "Preparing PDF…" is focused and has `aria-disabled="true"`; click it with `force`, press Enter on it, press Enter in the field; release the request; wait for "Download PDF"; then download for a second recipient. The list is exactly [first, second].
 - `focus stays on the button` — with the request held and after the download.
@@ -128,7 +128,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - `clear empties the single date` — status, no pressed day, focus on "Clear single date"; clicking it again changes nothing.
 - `month, year and decade navigation` — previous/next month; "Choose month" → "2027", previous/next year; "Choose year" → "2020 – 2029", next decade "2030 – 2039"; pick 2031, then Mar → "March 2031"; pick a day → status.
 - `range` — May 10 then May 20: both ends pressed, 9, 15 and 21 `aria-pressed="false"`.
-- `range across two months` — May 28, next month, June 3: status; in June only 3 is pressed; back in May only 28.
+- `range across two months` — May 28, next month, June 3: status; in June only 3 is pressed; back in May only 28. Use `getByRole('button', { pressed: true })` without `includeHidden`: the hidden June 3 in the May grid is pressed too (see Verified).
 - `reverse order` — May 20 then May 10 → "Selected: May 10, 2027 to May 20, 2027".
 - `one-day range` — same day twice: one pressed day; the next click starts a new range.
 - `clear on a half-picked range` — May 10, "Clear date range" → "Nothing selected", no pressed day; then May 20 → "Start: May 20, 2027, end not selected". A calendar that still remembered May 10 would show a full range.
@@ -152,7 +152,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 **Build notes:**
 
 - Collision check: `pointerWithin` when `pointerCoordinates` is set, else `rectIntersection`. They are null for a keyboard drag.
-- Coordinate getter for the keyboard: Right → a point inside "Done", Left → inside "To do" (from `context.droppableRects`), up/down → the current coordinates, so the page doesn't scroll during a drag. If the task is already over that column, also return the current coordinates.
+- Coordinate getter for the keyboard: Right → a point inside "Done", Left → inside "To do" (from `context.droppableRects`), up/down → the current coordinates. If the task is already over that column, also return the current coordinates. The getter calls `event.preventDefault()` itself for all four arrows: on a page that can scroll, the sensor may return before its own `preventDefault`, and the page scrolls under the dragged card.
 - No `DragOverlay`: the card itself moves with `transform`. An overlay would put a second "Move <task>" button on the page during a drag. The columns need `overflow: visible`, or they clip the card. No transition on the card, so there is no drop animation.
 - Task ids are generated, never the name. The announcements read names from the drag `data`.
 - **dnd-kit's "picked up" message is never heard by default:** right after `onDragStart` it calls `onDragOver` for the task's own column, and that text replaces the first at once. `onDragOver` returns `undefined` for the own column until the task has left it once.
@@ -185,6 +185,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - With dnd-kit's default 25 px step, settle plus one ArrowRight does not reach "Done", so the single-press test fails on such a page, as it should.
 - With the pointer in the gap and the card over "Done", `pointerWithin` leaves the task where it was, and the default `rectIntersection` moves it.
 - dnd-kit itself returns focus to the moved task's handle after a keyboard drop. After a mouse drop, focus is lost to `body`. See Open questions, 3.
+- In a 330 px high viewport, ArrowDown during a drag scrolled the page (0 → 40 → 80) without that `preventDefault`, and not at all with it.
 - Tab also drops during a keyboard drag (dnd-kit's default end keys: Space, Enter, Tab), and focus stays on the handle. Kept as page design; without it, Tab would move focus away in the middle of a drag.
 
 **Tests** (`tests/e2e/drag-drop.spec.ts`), real clock.
@@ -199,21 +200,25 @@ await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 Then each key is pressed **once** and its announcement asserted. Never repeat a key until it works.
 
-Mouse tests press on the handle, move in steps, and wait for the "is over" / "is not over" text before releasing. Every "changes nothing" check first waits for the text that ends the drag, then compares both lists in full, in order; the text and the lists change in the same render.
+Mouse tests press on the handle, move in steps, and wait for the "is over" / "is not over" text before releasing. dnd-kit scrolls the page when the pointer nears its edge, so these tests use a viewport tall enough for the whole page (such as 1280x1000), take bounding boxes right before the release, and assert that `scrollX` and `scrollY` are still 0 ("Resting pointer" in `test-writer.md`).
+
+Every "changes nothing" check first waits for the text that ends the drag, then compares both lists in full, in order; the text and the lists change in the same render.
 
 - `shows both columns with their tasks`.
 - `mouse: moves a task to Done and back` — it lands at the end of the list both times.
-- `mouse: a drop on its own column changes nothing` — the first of three tasks, dropped below the last one: same order.
+- `mouse: a drop on its own column changes nothing` — the first of three tasks: out to the gap ("is not over a column"), back below the last task ("is over To do"), release: "stays in To do", same order. Without the way out there is no text to wait for, because the first "is over" for its own column is suppressed.
+- `mouse: only the handle starts a drag` — press on the task's text, move over "Done", release; then drag another task by its handle and wait for its "was moved to" text. Only that second task has moved.
 - `mouse: a drop with the pointer between the columns changes nothing` — pointer in the middle of the gap; first assert with `boundingBox()` that the card overlaps "Done" and the pointer is outside both; "is not over a column"; release; both lists unchanged.
 - `mouse: Escape cancels` — while over "Done"; then release the button: nothing moves.
 - `an empty column takes a drop` — delete "Buy stamps", then move a task to "Done".
 - `keyboard: Space picks up, one arrow moves, Space drops` — also with Enter for both; the moved task is last in "Done" and its handle is focused. Then back with ArrowLeft.
 - `keyboard: back to its own column changes nothing` — right, left, Space: "stays in", same order.
 - `keyboard: Escape cancels` — after ArrowRight, and directly after the pick-up; focus stays on the handle.
-- `keyboard: Tab drops`.
+- `keyboard: Tab drops` — after ArrowRight; the moved task's handle is focused.
+- `keyboard: up and down do not scroll the page` — a viewport shorter than the page (first assert that it can scroll); pick up, ArrowDown, ArrowUp, then ArrowRight and its text: `scrollY` is the same as after the pick-up. Then drop.
 - `announcements` — every row of the table, exact text; the handle's description is the instructions text.
-- `adds a task` — by button and by Enter; spaces trimmed; last in "To do"; field empty and focused; 1 and 60 characters accepted.
-- `rejects a bad name` — empty, only spaces, 61 characters, a duplicate in each column in different case: error text, both lists unchanged. The error goes away on the next edit.
+- `adds a task` — by button and by Enter; spaces trimmed; last in "To do"; field empty and focused; 1 and 60 characters accepted, also 60 with spaces around them.
+- `rejects a bad name` — empty, only spaces, 61 characters, a duplicate in each column in different case, and one with spaces around it: error text, both lists unchanged. The error goes away on the next edit.
 - `deleting moves focus` — a middle task → the next "Delete"; the last one → the previous; the only one → "New task". Both lists checked.
 - `a deleted name can be used again`; `a moved task still counts as a duplicate`.
 - `the lists reset after leaving the page` — change them, go to another page through the sidebar and back.
@@ -222,7 +227,7 @@ Mouse tests press on the handle, move in steps, and wait for the "is over" / "is
 
 ## Order
 
-One session at a time (design doc section 10): **P1 → File Download → Calendar → Drag & Drop.** Each starts from the latest `main` after the previous PR is merged.
+One session at a time (design doc section 10): **P1 → File Download → Calendar → Drag & Drop.** If Open question 1 is approved, its rules task goes between P1 and File Download. Each starts from the latest `main` after the previous PR is merged.
 
 File Download is the smallest and proves the dynamic import in the real build. Calendar needs no new dependency and reuses Datepicker's patterns. Drag & Drop has the most custom behaviour, so it goes last.
 
@@ -230,7 +235,7 @@ rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go i
 
 ## Open questions
 
-1. **Rule 8 and the clock.** Rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't do that (Global Constraints). As written, the reviewer would report it as a blocker. Proposal: a small rules task before File Download, through rules-keeper, that adds this exception to rule 8 and to `.claude/agents/test-writer.md` and `reviewer.md`, including the zero-delay settle step.
+1. **Rule 8 and the clock.** Rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't do that (Global Constraints). As written, the reviewer would report it as a blocker. Proposal: a small rules task before File Download, through rules-keeper, that adds this exception to rule 8 to `.claude/agents/test-writer.md` and `reviewer.md`, to design doc section 8 and to the PR template (rule 15), including the zero-delay settle step.
 2. **Neighbouring days in Calendar.** The plan hides them; Datepicker shows them. Keep the difference?
 3. **Focus after a mouse drop** is lost to `body`. The plan leaves it, because only the keyboard case was asked for. Should the page also focus the moved task's handle there?
 
