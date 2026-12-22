@@ -195,8 +195,8 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 **Verified:**
 
 - The lost key is real: with `aria-pressed="true"` already on the handle, an arrow pressed at once worked in 10 of 30 runs. On a paused clock it never worked without `runFor` (0 of 30).
-- With the clock paused and `runFor(1000)` after the "Picked up" text, a probe in Chromium passed 30 of 30 runs each: ArrowRight and Space move the task; Escape cancels; ArrowRight, ArrowLeft and Space leave it in its own column. After each, one more `runFor(1000)`, and focus is on the task's handle.
-- With dnd-kit's default 25 px step, one ArrowRight after `pickUp` does not reach "Done", so the single-press test fails on such a page, as it should.
+- With the clock paused and `runFor(1000)` after the "Picked up" text, a probe in Chromium passed 30 of 30 runs each: ArrowRight and Space move the task; Escape right after the pick-up cancels; ArrowRight, ArrowLeft and Space leave it in its own column. After each, one more `runFor(1000)`, and focus is on the task's handle.
+- With dnd-kit's default 25 px step, one ArrowRight after `pickUp` does not reach "Done", so the single-press test fails on such a page, as it should (measured on the real clock).
 - With the pointer in the gap and the card over "Done", `pointerWithin` leaves the task where it was, and the default `rectIntersection` moves it.
 - dnd-kit itself returns focus to the moved task's handle after a keyboard drop, in a `requestAnimationFrame`: on the paused clock focus stays on `body` until `runFor` (30 of 30). After a mouse drop it does not: focus is lost to `body`, because the card is removed from one list and created in the other. With an effect that focuses the handle after the move, it is focused.
 - Without the getter's `preventDefault`, the page scrolled during a drag (ArrowDown at 330 px height: 0 → 40; ArrowUp at 250 px: 194 → 154), and the `defaultPrevented` check in the tests below read `false` for both keys. With it, no scroll and `true` for both.
@@ -204,7 +204,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 
 **Tests** (`tests/e2e/drag-drop.spec.ts`). Keyboard tests run on the paused clock ("Timed checks (rule 8)" in `test-writer.md`), all others on the real one. None uses rule 8's exception: in mouse drags and in the "New task" form no timer decides the result.
 
-`pickUp(task)` for keyboard tests: focus the handle, press Space, expect `aria-pressed="true"` and the "Picked up" text, then `runFor(1000)`: it fires the zero-delay `setTimeout` in which dnd-kit starts listening for keys.
+`pickUp(task)` for keyboard tests: focus the handle, `runFor(1000)`, expect it focused, press Space, expect `aria-pressed="true"` and the "Picked up" text, then `runFor(1000)`: it fires the zero-delay `setTimeout` in which dnd-kit starts listening for keys.
 
 Then each key is pressed **once** and its announcement asserted. Never repeat a key until it works.
 
@@ -226,7 +226,7 @@ In keyboard tests, `runFor(1000)` comes between the text that ends the drag and 
 - `keyboard: back to its own column changes nothing` — right, left, Space: "stays in", same order.
 - `keyboard: Escape cancels` — after ArrowRight, and directly after the pick-up; focus stays on the handle.
 - `keyboard: Tab drops` — after ArrowRight; the moved task's handle is focused.
-- `keyboard: up and down do not scroll the page` — two cases, one key each, in a viewport shorter than the page: ArrowDown with the card in the lower half and room to scroll down, ArrowUp with the card in the upper half and the page already scrolled. After `pickUp`, a `keydown` listener on `window` records `event.defaultPrevented`: it must be `true` for the arrow. This needs no wait, clock or exception: the recorded value is final once the key is handled. A `scrollY` check alone could run before the page scrolls.
+- `keyboard: up and down do not scroll the page` — two cases, one key each, in a viewport shorter than the page: ArrowDown with the card in the lower half and room to scroll down, ArrowUp with the card in the upper half and the page already scrolled. After `pickUp`, a `keydown` listener on `window` records `event.defaultPrevented`: it must be `true` for the arrow. After `pickUp` this needs no further `runFor`: the recorded value is final once the key is handled. A `scrollY` check alone could run before the page scrolls.
 - `announcements` — every row of the table, exact text; the handle's description is the instructions text.
 - `adds a task` — by button and by Enter; spaces trimmed; last in "To do"; field empty and focused; 1 and 60 characters accepted, also 60 with spaces around them.
 - `rejects a bad name` — empty, only spaces, 61 characters, a duplicate in each column in different case, and one with spaces around it: error text, both lists unchanged. The error goes away on the next edit.
