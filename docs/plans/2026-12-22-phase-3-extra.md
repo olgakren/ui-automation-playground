@@ -51,9 +51,9 @@ Why: rule 8 asks for a paused `page.clock` in every "did nothing" check on a pag
 
 **Files:** `package.json`, `package-lock.json`.
 
-- [ ] `npm install @dnd-kit/core@6.3.1 jspdf@4.2.1`; saved as `^6.3.1` and `^4.2.1`, like the others. Not `@dnd-kit/react`: it is still 0.x.
-- [ ] Nothing else: no page imports them yet.
-- [ ] No testability change → no test-writer step. Verify: all four checks green, and the main bundle in `npm run build` output has the same size as before.
+- [x] `npm install @dnd-kit/core@6.3.1 jspdf@4.2.1`; saved as `^6.3.1` and `^4.2.1`, like the others. Not `@dnd-kit/react`: it is still 0.x.
+- [x] Nothing else: no page imports them yet.
+- [x] No testability change → no test-writer step. Verify: all four checks green, and the main bundle in `npm run build` output has the same size as before.
 
 Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its optional dependencies (`html2canvas`, `dompurify`, `canvg`, `core-js`); see Task 1 for what they add to the build.
 
