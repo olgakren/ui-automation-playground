@@ -443,8 +443,12 @@ test.describe('minimizing and full screen', () => {
     const menuLink = await boxOf(page.getByRole('link', { name: 'Dashboard' }))
 
     await button(feedback, 'Full screen').click()
-    await expect(button(feedback, 'Exit full screen')).toBeVisible()
-    await expect(button(feedback, 'Full screen')).toHaveCount(0)
+    // Exactly these four buttons, so "Full screen" is gone. The count includes hidden and unnamed
+    // buttons; the names are checked one by one, because the icon buttons have no text to list.
+    for (const name of ['Minimize', 'Exit full screen', 'Close', 'Send']) {
+      await expect(button(feedback, name)).toBeVisible()
+    }
+    await expect(feedback.getByRole('button', { includeHidden: true })).toHaveCount(4)
     await expectFillsViewport(page, FEEDBACK)
     // Filling the viewport is not enough: the window is also in front of the header and sidebar.
     await expectOnTop(page, centreOf(toggleSidebar), FEEDBACK)

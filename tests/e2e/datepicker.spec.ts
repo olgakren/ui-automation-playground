@@ -108,8 +108,9 @@ test.describe('page', () => {
     page,
   }) => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    // Lists every button on the page, hidden and unnamed ones too: only the three inputs, so no
-    // clear button in any form. The inputs in the list prove that the locator finds buttons.
+    // Lists every button in the page's main area (not the header or sidebar), hidden and unnamed
+    // ones too: only the three inputs, so no clear button in any form. The inputs in the list
+    // prove that the locator finds buttons.
     await expect(page.getByRole('main').getByRole('button', { includeHidden: true })).toHaveText([
       'Pick a date',
       'Pick a date range',
@@ -241,12 +242,28 @@ test.describe('page', () => {
   }
 
   // Documented challenge: Escape closes a calendar only once focus is inside it (tested in each
-  // picker's own section). On the paused clock, focus stays on the input until runFor.
+  // picker's own section). Focus can be on the input in two ways, one test each: right after the
+  // click, before focus moves in (on the paused clock it stays on the input until runFor), and
+  // with the calendar fully open, after focus has moved in and back.
   for (const label of Object.keys(sectionOf)) {
     test(`${label}: Escape does nothing while focus is still on the input`, async ({ page }) => {
       await loadWithPausedClock(page)
       await input(page, label).click()
       await expect(input(page, label)).toHaveAttribute('aria-expanded', 'true')
+      await expect(input(page, label)).toBeFocused()
+
+      await page.keyboard.press('Escape')
+      await expectStaysOpen(page, label)
+    })
+
+    test(`${label}: Escape does nothing after focus moves from the open calendar back to the input`, async ({
+      page,
+    }) => {
+      await loadWithPausedClock(page)
+      await openPaused(page, label)
+      await input(page, label).focus()
+      // Settles the move: nothing takes focus back or closes the calendar before Escape.
+      await expectStaysOpen(page, label)
       await expect(input(page, label)).toBeFocused()
 
       await page.keyboard.press('Escape')
@@ -332,12 +349,15 @@ test.describe('Single date', () => {
     await open(page, 'Delivery date')
     await day(page, 'Delivery date', '12 March 2026').click()
 
-    const clear = page.getByRole('button', { name: 'Clear delivery date' })
-    await clear.click()
+    await page.getByRole('button', { name: 'Clear delivery date' }).click()
 
     await expect(status(page, 'Single date')).toHaveText('Nothing selected')
     await expect(input(page, 'Delivery date')).toHaveText('Pick a date')
-    await expect(clear).toBeHidden()
+    // Once the calendar and its own buttons are gone, the input is the only button left in the
+    // section, hidden and unnamed ones included, so the clear button is gone too.
+    const section = page.getByRole('region', { name: 'Single date' })
+    await expect(section.getByRole('dialog', { includeHidden: true })).toHaveCount(0)
+    await expect(section.getByRole('button', { includeHidden: true })).toHaveText(['Pick a date'])
 
     await open(page, 'Delivery date')
     await expect(pressedDays(page, 'Delivery date')).toHaveCount(0)
