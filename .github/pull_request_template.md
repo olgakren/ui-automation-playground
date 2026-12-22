@@ -12,7 +12,7 @@
 - [ ] `npm run typecheck`
 - [ ] `npm run check:tests`
 - [ ] `npm run test:e2e`
-- [ ] Timed stays-open / stays-closed / did-nothing assertions follow the clock procedure in `.claude/agents/test-writer.md`, and no delay or timeout that with its transition exceeds 1000 ms is hidden from the page (rule 8), or there are none
+- [ ] Timed stays-open / stays-closed / did-nothing assertions follow the clock procedure in `.claude/agents/test-writer.md` or meet every condition of its real-timers exception, and no delay or timeout that with its transition exceeds 1000 ms is hidden from the page (rule 8), or there are none
 
 New/changed test files:
 
