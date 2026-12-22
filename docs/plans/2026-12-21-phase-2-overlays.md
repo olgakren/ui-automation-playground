@@ -137,7 +137,7 @@
 - The page imports `@mantine/notifications/styles.css` and renders its own `<Notifications limit={3} />`.
 - Select "Position" (Top left, Top center, Top right, Bottom left, Bottom center, Bottom right; default Top right).
 - Radio group "Type" (Info, Success, Warning, Error); each toast's icon has `role="img"` and `aria-label="<type>"`, plus the type's color.
-- Inputs "Title", "Message" (prefilled with invented text); number input "Duration (ms)" (default 3000; the page maps 0 to `autoClose: false`, so the toast stays until closed).
+- Inputs "Title", "Message" (prefilled with invented text); number input "Duration (ms)" (default 3000; the page maps 0 to `autoClose: false`, so the toast stays until closed). It sets `hideControls`: Mantine's up/down buttons can't be reached by keyboard, which breaks rule 16; typing and the arrow keys still work.
 - Checkboxes "Close on click" and "Show close button" (× named "Close toast").
 - Buttons "Show toast" and "Clear all"; text "Toasts shown: N" (counts every "Show toast", not reset by "Clear all").
 
@@ -168,6 +168,8 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 - `only 3 toasts at once per position, the rest queue` — duration 0, all Top right, titles "Toast 1"–"Toast 5": show 5, `runFor(1000)` → count 3, "Toast 4" not visible; close "Toast 1", `runFor(1000)` → "Toast 1" hidden, "Toast 4" visible, count 3.
 - `the limit counts each position on its own` — duration 0: 3 toasts Top right and 1 Bottom left → 4 visible.
 - `counter counts every shown toast and survives Clear all`.
+
+**Open point (test-writer):** a toast's timed close is probably a two-step chain (see "Two-step opens and closes" in `.claude/agents/test-writer.md`), but a toast has no `aria-expanded` to wait on between the steps. test-writer finds a reliable two-step wait in the browser, and the result goes into the PR's "Proposed new rules".
 
 ### Task 5: Tooltip (`overlays/tooltip`) — Mantine `Tooltip`
 
