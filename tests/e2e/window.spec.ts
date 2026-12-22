@@ -110,7 +110,8 @@ test.describe('opening windows', () => {
       'Update the screenshots in the user guide',
       'Ask the design team about the new icons',
     ])
-    await expect(notes.getByRole('textbox')).toHaveCount(0)
+    // Hidden and unnamed fields too.
+    await expect(notes.getByRole('textbox', { includeHidden: true })).toHaveCount(0)
     await expect(notes.getByRole('button')).toHaveCount(3)
     for (const name of ['Minimize', 'Full screen', 'Close']) {
       await expect(button(notes, name)).toBeVisible()

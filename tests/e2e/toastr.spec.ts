@@ -435,7 +435,8 @@ test.describe('Closing by pointer', () => {
   test('close button, off: the toast has no "Close toast"', async ({ page }) => {
     await showCloseButton(page).uncheck()
     await showToast(page)
-    await expect(closeToast(page)).toHaveCount(0)
+    // Every button in the toast, hidden and unnamed ones too.
+    await expect(toasts(page).getByRole('button', { includeHidden: true })).toHaveCount(0)
   })
 
   // Both gestures are bigger than what dismisses a toast by the library's default: more than
