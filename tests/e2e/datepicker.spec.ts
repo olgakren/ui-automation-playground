@@ -37,6 +37,50 @@ async function open(page: Page, label: string) {
   await expect(calendar(page, label)).toBeVisible()
 }
 
+// Most tests run on the real clock. The checks that a calendar stays open or that Escape does
+// nothing run on a paused one (rule 8, "Timed checks" in test-writer.md): on the real clock, a
+// calendar that is already closing still counts as visible. They call loadWithPausedClock first
+// and use openPaused instead of open.
+const T = new Date('2026-12-22T10:00:00').getTime()
+// The page shows no delay or duration, so each step advances the rule 8 minimum.
+const TRANSITION_WAIT = 1000
+
+// The top-level beforeEach has already loaded the page on the real clock. This loads it again
+// with a fake clock, paused, so the calendar's timers and transitions move only on runFor.
+async function loadWithPausedClock(page: Page) {
+  await page.clock.install({ time: T })
+  await page.goto('forms/datepicker')
+  await page.clock.pauseAt(T + 60_000)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Datepicker')
+}
+
+// Opens a calendar on the paused clock and lets the focus move into it finish, so that no timer
+// is left pending for a later step.
+async function openPaused(page: Page, label: string) {
+  await input(page, label).click()
+  await expect(input(page, label)).toHaveAttribute('aria-expanded', 'true')
+  await page.clock.runFor(TRANSITION_WAIT)
+  await expect(calendar(page, label)).toBeVisible()
+  await page.clock.runFor(TRANSITION_WAIT)
+  // CSS: which button gets the focus differs between the pickers; any one inside will do.
+  await expect(calendar(page, label).locator(':focus')).toHaveCount(1)
+}
+
+// Two steps, because a close can start its transition timer only after the page re-renders.
+// A calendar that was closing is gone by now.
+async function expectStaysOpen(page: Page, label: string) {
+  await page.clock.runFor(TRANSITION_WAIT)
+  await page.clock.runFor(TRANSITION_WAIT)
+  await expect(calendar(page, label)).toBeVisible()
+  await expect(input(page, label)).toHaveAttribute('aria-expanded', 'true')
+}
+
+async function expectClosesPaused(page: Page, label: string) {
+  await expect(input(page, label)).toHaveAttribute('aria-expanded', 'false')
+  await page.clock.runFor(TRANSITION_WAIT)
+  await expect(calendar(page, label)).toBeHidden()
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('forms/datepicker')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Datepicker')
@@ -64,7 +108,14 @@ test.describe('page', () => {
     page,
   }) => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /^Clear/ })).toHaveCount(0)
+    // Lists every button in the page's main area (not the header or sidebar), hidden and unnamed
+    // ones too: only the three inputs, so no clear button in any form. The inputs in the list
+    // prove that the locator finds buttons.
+    await expect(page.getByRole('main').getByRole('button', { includeHidden: true })).toHaveText([
+      'Pick a date',
+      'Pick a date range',
+      'Pick a date',
+    ])
   })
 
   for (const [label, section] of Object.entries(sectionOf)) {
@@ -84,8 +135,11 @@ test.describe('page', () => {
   // A click alone does not prove that. If the card clips its content, the card itself becomes
   // a scroll container, and before each click Playwright scrolls the card's content to reach
   // the button, so the click still succeeds while a user would see a cut-off calendar. Hence,
-  // after every click, `expectSectionNotScrolled` checks that the section, and every element
-  // inside it, still has scrollTop 0: only the page may scroll, never the card.
+  // `expectSectionNotScrolled` checks that the section, and every element inside it, still has
+  // scrollTop 0: only the page may scroll, never the card. It must run while the calendar is
+  // open, because once the calendar is gone there is nothing left to scroll. The last day closes
+  // the calendar, so a trial click (which scrolls like a real one) comes first, then the check,
+  // then the real click.
   async function expectSectionNotScrolled(page: Page, section: string) {
     const region = page.getByRole('region', { name: section })
     await expect(region).toHaveJSProperty('scrollTop', 0)
@@ -119,9 +173,10 @@ test.describe('page', () => {
       ).toHaveText('April 2026')
       await expectSectionNotScrolled(page, 'Single date')
       await calendar(page, 'Delivery date').getByRole('button', { name: 'Previous month' }).click()
+      await day(page, 'Delivery date', '5 April 2026').click({ trial: true })
+      await expectSectionNotScrolled(page, 'Single date')
       await day(page, 'Delivery date', '5 April 2026').click()
       await expect(status(page, 'Single date')).toHaveText('Selected: Apr 5, 2026')
-      await expectSectionNotScrolled(page, 'Single date')
 
       await open(page, 'Trip dates')
       await calendar(page, 'Trip dates').getByRole('button', { name: 'Next month' }).click()
@@ -131,9 +186,10 @@ test.describe('page', () => {
       await expectSectionNotScrolled(page, 'Date range')
       await calendar(page, 'Trip dates').getByRole('button', { name: 'Previous month' }).click()
       await day(page, 'Trip dates', '30 March 2026').click()
+      await day(page, 'Trip dates', '5 April 2026').click({ trial: true })
+      await expectSectionNotScrolled(page, 'Date range')
       await day(page, 'Trip dates', '5 April 2026').click()
       await expect(status(page, 'Date range')).toHaveText('Selected: Mar 30, 2026 to Apr 5, 2026')
-      await expectSectionNotScrolled(page, 'Date range')
 
       // Next month and the last row are disabled here. A trial click on the month title
       // checks the top row would receive the click without switching to the month view;
@@ -143,9 +199,10 @@ test.describe('page', () => {
         .getByRole('button', { name: 'Choose month' })
         .click({ trial: true })
       await expectSectionNotScrolled(page, 'Date with min/max')
+      await day(page, 'Appointment date', '25 March 2026').click({ trial: true })
+      await expectSectionNotScrolled(page, 'Date with min/max')
       await day(page, 'Appointment date', '25 March 2026').click()
       await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 25, 2026')
-      await expectSectionNotScrolled(page, 'Date with min/max')
     })
   }
 
@@ -165,7 +222,8 @@ test.describe('page', () => {
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 500 })
-      await open(page, label)
+      await loadWithPausedClock(page)
+      await openPaused(page, label)
       if (deltaY < 0) {
         await expect
           .poll(() => page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY))
@@ -177,10 +235,39 @@ test.describe('page', () => {
       await page.mouse.wheel(0, deltaY)
       await expect(input(page, label)).not.toBeInViewport()
 
-      await expect(calendar(page, label)).toBeVisible()
-      await expect(input(page, label)).toHaveAttribute('aria-expanded', 'true')
+      await expectStaysOpen(page, label)
       await day(page, label, '17 March 2026').click()
       await expect(status(page, sectionOf[label])).toContainText('Mar 17, 2026')
+    })
+  }
+
+  // Documented challenge: Escape closes a calendar only once focus is inside it (tested in each
+  // picker's own section). Focus can be on the input in two ways, one test each: right after the
+  // click, before focus moves in (on the paused clock it stays on the input until runFor), and
+  // with the calendar fully open, after focus has moved in and back.
+  for (const label of Object.keys(sectionOf)) {
+    test(`${label}: Escape does nothing while focus is still on the input`, async ({ page }) => {
+      await loadWithPausedClock(page)
+      await input(page, label).click()
+      await expect(input(page, label)).toHaveAttribute('aria-expanded', 'true')
+      await expect(input(page, label)).toBeFocused()
+
+      await page.keyboard.press('Escape')
+      await expectStaysOpen(page, label)
+    })
+
+    test(`${label}: Escape does nothing after focus moves from the open calendar back to the input`, async ({
+      page,
+    }) => {
+      await loadWithPausedClock(page)
+      await openPaused(page, label)
+      await input(page, label).focus()
+      // Settles the move: nothing takes focus back or closes the calendar before Escape.
+      await expectStaysOpen(page, label)
+      await expect(input(page, label)).toBeFocused()
+
+      await page.keyboard.press('Escape')
+      await expectStaysOpen(page, label)
     })
   }
 
@@ -262,12 +349,15 @@ test.describe('Single date', () => {
     await open(page, 'Delivery date')
     await day(page, 'Delivery date', '12 March 2026').click()
 
-    const clear = page.getByRole('button', { name: 'Clear delivery date' })
-    await clear.click()
+    await page.getByRole('button', { name: 'Clear delivery date' }).click()
 
     await expect(status(page, 'Single date')).toHaveText('Nothing selected')
     await expect(input(page, 'Delivery date')).toHaveText('Pick a date')
-    await expect(clear).toBeHidden()
+    // Once the calendar and its own buttons are gone, the input is the only button left in the
+    // section, hidden and unnamed ones included, so the clear button is gone too.
+    const section = page.getByRole('region', { name: 'Single date' })
+    await expect(section.getByRole('dialog', { includeHidden: true })).toHaveCount(0)
+    await expect(section.getByRole('button', { includeHidden: true })).toHaveText(['Pick a date'])
 
     await open(page, 'Delivery date')
     await expect(pressedDays(page, 'Delivery date')).toHaveCount(0)
@@ -315,16 +405,17 @@ test.describe('Date range', () => {
   test('the calendar stays open after the first click and closes after the second', async ({
     page,
   }) => {
-    await open(page, 'Trip dates')
+    await loadWithPausedClock(page)
+    await openPaused(page, 'Trip dates')
     await day(page, 'Trip dates', '12 March 2026').click()
 
-    await expect(calendar(page, 'Trip dates')).toBeVisible()
+    await expectStaysOpen(page, 'Trip dates')
     await expect(status(page, 'Date range')).toHaveText('Start: Mar 12, 2026, end not selected')
     await expect(pressedDays(page, 'Trip dates')).toHaveText(['12'])
 
     await day(page, 'Trip dates', '20 March 2026').click()
 
-    await expect(calendar(page, 'Trip dates')).toBeHidden()
+    await expectClosesPaused(page, 'Trip dates')
     await expect(status(page, 'Date range')).toHaveText('Selected: Mar 12, 2026 to Mar 20, 2026')
     await expect(input(page, 'Trip dates')).toHaveText('Mar 12, 2026 – Mar 20, 2026')
   })
@@ -386,14 +477,16 @@ test.describe('Date range', () => {
   })
 
   test('after a one-day range, the next click starts a new range', async ({ page }) => {
-    await open(page, 'Trip dates')
+    await loadWithPausedClock(page)
+    await openPaused(page, 'Trip dates')
     await day(page, 'Trip dates', '15 March 2026').click()
     await day(page, 'Trip dates', '15 March 2026').click()
     await expect(status(page, 'Date range')).toHaveText('Selected: Mar 15, 2026 to Mar 15, 2026')
+    await expectClosesPaused(page, 'Trip dates')
 
-    await open(page, 'Trip dates')
+    await openPaused(page, 'Trip dates')
     await day(page, 'Trip dates', '20 March 2026').click()
-    await expect(calendar(page, 'Trip dates')).toBeVisible()
+    await expectStaysOpen(page, 'Trip dates')
     await expect(status(page, 'Date range')).toHaveText('Start: Mar 20, 2026, end not selected')
   })
 
