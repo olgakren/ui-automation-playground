@@ -43,10 +43,10 @@
 
 Why: rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't pause it (Global Constraints), so the reviewer would have to block both.
 
-- [ ] The exception applies only when a library needs its own timers running for the action under test, and a comment in the spec names that timer. Overlay checks (stays open, stays closed) keep the paused clock.
-- [ ] Instead of the clock, the test must prove the "did nothing" in one of two ways: wait for the event that ends the action, when its result appears in the same render; or do a later action whose result would arrive after the wrong one, and check the full list of results.
-- [ ] One zero-delay `setTimeout` in `page.evaluate` is allowed to let a library timer that is already queued run first (Task 3, `pickUp`). Any longer delay is a fixed wait.
-- [ ] No testability change → no test-writer step. Verify: all four checks green.
+- [x] The exception applies only when a library needs its own timers running for the action under test, and a comment in the spec names that timer. Overlay checks (stays open, stays closed) keep the paused clock.
+- [x] Instead of the clock, the test must prove the "did nothing" in one of two ways: wait for the event that ends the action, when its result appears in the same render; or do a later action whose result would arrive after the wrong one, and check the full list of results.
+- [x] One zero-delay `setTimeout` in `page.evaluate` is allowed to let a library timer that is already queued run first (Task 3, `pickUp`). Any longer delay is a fixed wait.
+- [x] No testability change → no test-writer step. Verify: all four checks green.
 
 ### Task P1: `@dnd-kit/core` and `jspdf` dependencies
 
@@ -215,7 +215,9 @@ Then each key is pressed **once** and its announcement asserted. Never repeat a 
 
 Mouse tests press on the handle, move in steps, and wait for the "is over" / "is not over" text before releasing. dnd-kit scrolls the page when the pointer nears its edge, so these tests use a viewport tall enough for the whole page (such as 1280x1000), take bounding boxes right before the release, and assert that `scrollX` and `scrollY` are still 0 ("Resting pointer" in `test-writer.md`).
 
-Every "changes nothing" check first waits for the text that ends the drag, then compares both lists in full, in order; the text and the lists change in the same render.
+Every "changes nothing" check first waits for the text that ends the drag, then compares both lists in full, in order; the text and the lists change in the same render. Where the action announces nothing, it waits for the text of a later drag instead.
+
+Only the keyboard checks use rule 8's real-timers exception; their comment names the `setTimeout` in dnd-kit's `KeyboardSensor.attach`. In mouse drags and in the "New task" form no timer decides the result, so those checks need neither the clock nor the exception.
 
 - `shows both columns with their tasks`.
 - `mouse: moves a task to Done and back` — it lands at the end of the list both times.
@@ -223,13 +225,13 @@ Every "changes nothing" check first waits for the text that ends the drag, then 
 - `mouse: a drop on its own column changes nothing` — the first of three tasks: out to the gap ("is not over a column"), back below the last task ("is over To do"), release: "stays in To do", same order. Without the way out there is no text to wait for, because the first "is over" for its own column is suppressed.
 - `mouse: only the handle starts a drag` — press on the task's text, move over "Done", release; then drag another task by its handle and wait for its "was moved to" text. Only that second task has moved.
 - `mouse: a drop with the pointer between the columns changes nothing` — pointer in the middle of the gap; first assert with `boundingBox()` that the card overlaps "Done" and the pointer is outside both; "is not over a column"; release; both lists unchanged.
-- `mouse: Escape cancels` — while over "Done"; then release the button: nothing moves.
+- `mouse: Escape cancels` — while over "Done": "Move cancelled", both lists unchanged. Then release the button, which announces nothing, so drag another task to "Done" and wait for its "was moved to" text: only that second task has moved. A wrong move on release would put the first task in "Done" before it.
 - `an empty column takes a drop` — delete "Buy stamps", then move a task to "Done".
 - `keyboard: Space picks up, one arrow moves, Space drops` — also with Enter for both; the moved task is last in "Done" and its handle is focused. Then back with ArrowLeft.
 - `keyboard: back to its own column changes nothing` — right, left, Space: "stays in", same order.
 - `keyboard: Escape cancels` — after ArrowRight, and directly after the pick-up; focus stays on the handle.
 - `keyboard: Tab drops` — after ArrowRight; the moved task's handle is focused.
-- `keyboard: up and down do not scroll the page` — two cases, one key each, in a viewport shorter than the page: ArrowDown with the card in the lower half and room to scroll down, ArrowUp with the card in the upper half and the page already scrolled. After `pickUp`, a `keydown` listener on `window` records `event.defaultPrevented`: it must be `true` for the arrow. This needs no wait; a `scrollY` check alone could run before the page scrolls.
+- `keyboard: up and down do not scroll the page` — two cases, one key each, in a viewport shorter than the page: ArrowDown with the card in the lower half and room to scroll down, ArrowUp with the card in the upper half and the page already scrolled. After `pickUp`, a `keydown` listener on `window` records `event.defaultPrevented`: it must be `true` for the arrow. This needs no wait, clock or exception: the recorded value is final once the key is handled. A `scrollY` check alone could run before the page scrolls.
 - `announcements` — every row of the table, exact text; the handle's description is the instructions text.
 - `adds a task` — by button and by Enter; spaces trimmed; last in "To do"; field empty and focused; 1 and 60 characters accepted, also 60 with spaces around them.
 - `rejects a bad name` — empty, only spaces, 61 characters, a duplicate in each column in different case, and one with spaces around it: error text, both lists unchanged. The error goes away on the next edit.
