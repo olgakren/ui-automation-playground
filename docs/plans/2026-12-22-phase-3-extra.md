@@ -55,7 +55,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 
 **Controls** (one form, so Enter in the field submits too):
 
-- Text input "Recipient", with the visible hint "Up to 40 characters, no accents or emoji".
+- Text input "Recipient", with the visible hint "Up to 40 characters, plain English text: no other alphabets, accents or emoji".
 - Button "Download PDF". It saves `delivery-note.pdf`: heading "Delivery note", the line "Recipient: <recipient>", and two or three lines of fixed invented text. No current date in the visible text.
 - Validation on submit, on the trimmed value: empty → "Enter a recipient"; over 40 characters → "Use 40 characters or fewer"; anything outside printable ASCII (space to `~`) → "Use only Latin letters, digits and common symbols". The error is the input's own error (`aria-invalid`, in its description) and goes away on the next edit. The PDF gets the trimmed value.
 - While jsPDF loads, the button reads "Preparing PDF…" and has `aria-disabled="true"`; focus stays on it. A guard in the submit handler (a ref, not state) ignores any second submit: click, Enter on the button, Enter in the field.
@@ -215,7 +215,7 @@ Every "changes nothing" check first waits for the text that ends the drag, then 
 - `keyboard: back to its own column changes nothing` — right, left, Space: "stays in", same order.
 - `keyboard: Escape cancels` — after ArrowRight, and directly after the pick-up; focus stays on the handle.
 - `keyboard: Tab drops` — after ArrowRight; the moved task's handle is focused.
-- `keyboard: up and down do not scroll the page` — a viewport shorter than the page (first assert that it can scroll); pick up, ArrowDown, ArrowUp, then ArrowRight and its text: `scrollY` is the same as after the pick-up. Then drop.
+- `keyboard: up and down do not scroll the page` — two cases, one key each, in a viewport shorter than the page: ArrowDown with the card in the lower half and room to scroll down, ArrowUp with the card in the upper half and the page already scrolled. After `pickUp`, a `keydown` listener on `window` records `event.defaultPrevented`: it must be `true` for the arrow. This needs no wait; a `scrollY` check alone could run before the page scrolls.
 - `announcements` — every row of the table, exact text; the handle's description is the instructions text.
 - `adds a task` — by button and by Enter; spaces trimmed; last in "To do"; field empty and focused; 1 and 60 characters accepted, also 60 with spaces around them.
 - `rejects a bad name` — empty, only spaces, 61 characters, a duplicate in each column in different case, and one with spaces around it: error text, both lists unchanged. The error goes away on the next edit.
@@ -235,7 +235,7 @@ rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go i
 
 ## Open questions
 
-1. **Rule 8 and the clock.** Rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't do that (Global Constraints). As written, the reviewer would report it as a blocker. Proposal: a small rules task before File Download, through rules-keeper, that adds this exception to rule 8 to `.claude/agents/test-writer.md` and `reviewer.md`, to design doc section 8 and to the PR template (rule 15), including the zero-delay settle step.
+1. **Rule 8 and the clock.** Rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't do that (Global Constraints). As written, the reviewer would report it as a blocker. Proposal: a small rules task before File Download, through rules-keeper: add this exception to rule 8 in `CLAUDE.md`, and update `.claude/agents/test-writer.md`, `.claude/agents/reviewer.md`, design doc section 8 and the PR template to match (rule 15), including the zero-delay settle step.
 2. **Neighbouring days in Calendar.** The plan hides them; Datepicker shows them. Keep the difference?
 3. **Focus after a mouse drop** is lost to `body`. The plan leaves it, because only the keyboard case was asked for. Should the page also focus the moved task's handle there?
 
