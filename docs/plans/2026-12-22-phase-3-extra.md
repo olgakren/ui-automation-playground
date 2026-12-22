@@ -21,7 +21,7 @@
 - Every intentional difficulty: `// PLAYGROUND-CHALLENGE: <what it trains>` plus, per rule 4, "page design" and why, or (library quirk) why it was not fixed. All are listed in the PR.
 - New dependencies in this phase: `@dnd-kit/core` and `jspdf` only (rule 11; design doc section 6 lists both).
 - Every enabled control is reachable by keyboard (rule 16). Sample data invented (rule 12). UI text in English (rule 6).
-- **No paused clock in this phase.** Calendar has nothing timed. On the other two pages the libraries need running timers: dnd-kit's keyboard sensor starts in a `setTimeout`, and jsPDF's save clicks its link in one. So "nothing happened" is proved another way, per page: wait for the event that ends the action, then check (Drag & Drop), or run a later action and check that only its result arrived (File Download). Task R1 adds this exception to rule 8.
+- **No paused clock in this phase.** Calendar has nothing timed. On the other two pages the libraries need running timers: dnd-kit's keyboard sensor starts in a `setTimeout`, and jsPDF's save clicks its link in one. So "nothing happened" is proved another way, per page: wait for the event that ends the action, then check (Drag & Drop; a later drag where the action announces nothing), or run a later action and check that only its result arrived (File Download). Task R1 adds this exception to rule 8.
 - Field limits are checked on submit, not with `maxLength`: it would cut the text, and the "too long" error could never show.
 - Done = `lint`, `typecheck`, `check:tests`, `test:e2e` pass locally (rule 9).
 
@@ -163,6 +163,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 
 **Build notes:**
 
+- No activation delay on the pointer sensor: with one, dnd-kit starts a mouse drag in a `setTimeout`, and the mouse tests count on no timer there.
 - Collision check: `pointerWithin` when `pointerCoordinates` is set, else `rectIntersection`. They are null for a keyboard drag.
 - Coordinate getter for the keyboard: Right → a point inside "Done", Left → inside "To do" (from `context.droppableRects`), up/down → the current coordinates. If the task is already over that column, also return the current coordinates. The getter calls `event.preventDefault()` itself for all four arrows: on a page that can scroll, the sensor may return before its own `preventDefault`, and the page scrolls under the dragged card.
 - No `DragOverlay`: the card itself moves with `transform`. An overlay would put a second "Move <task>" button on the page during a drag. The columns need `overflow: visible`, or they clip the card. No transition on the card, so there is no drop animation.
