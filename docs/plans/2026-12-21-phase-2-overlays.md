@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- One task = one branch = one worktree = one PR; never commit to `main`.
+- One task = one branch = one PR (plus its own worktree in parallel runs); never commit to `main`.
 - A page task changes only `src/pages/overlays/<page>/` and `tests/e2e/<page>.spec.ts` (rule 10).
 - `h1` equals the menu title: "Dialog", "Window", "Popover", "Toastr", "Tooltip" (rule 2).
 - No `data-testid` (rule 3); roles, labels, visible text only. Mantine close buttons (×) have no accessible name by default: every one gets `aria-label` through `closeButtonProps`, and no button name in an overlay contains the name of another button visible there at the same time (case-insensitive), unless marked as a PLAYGROUND-CHALLENGE.
 - Every intentional difficulty: `// PLAYGROUND-CHALLENGE: <what it trains>` plus, per rule 4, either "page design" and why, or (library quirk) why it was not fixed. The challenges below are all page design or our own behaviour; a library quirk found while building is fixed if it can be, otherwise marked with its reason and listed in the PR.
 - Mantine first (rule 11); the only new dependency in this phase is `@mantine/notifications` (design doc section 6 lists Mantine notifications).
 - Sample data invented (rule 12). UI text in English (rule 6).
-- Tests: no `waitForTimeout` (rule 8). Every "still open" / "nothing happened" assertion on timed behaviour, and every "not yet" check before a delay ends, follows "Timed checks (rule 8)" in `.claude/agents/test-writer.md`: `install({ time: T })` before `goto`, `pauseAt(T + 60_000)` right after `goto`. Stays-open / stays-closed / did-nothing checks `runFor` the shown value plus 1000 (at least 1000) before the assertion; "not yet" checks follow the exception there (no margin, then advance past the delay and assert the event). With the clock paused, a user's open or close is followed by `runFor(1000)`, a timed one by the shown value plus 1000, before its `toBeVisible` / `toBeHidden`.
+- Tests: no `waitForTimeout` (rule 8). Every "still open" / "nothing happened" assertion on timed behaviour, and every "not yet" check before a delay ends, follows "Timed checks (rule 8)" in `.claude/agents/test-writer.md`: `install({ time: T })` before `goto`, `pauseAt(T + 60_000)` right after `goto`. Stays-open / stays-closed / did-nothing checks `runFor` the shown value plus 1000 (at least 1000) before the assertion; "not yet" checks follow the exception there (no margin, then advance past the delay and assert the event). With the clock paused, a user's open or close is followed by `runFor(1000)`, a timed one by the shown value plus 1000, before its `toBeVisible` / `toBeHidden`. Where a timed open or close is a chain (delay, re-render, transition), one `runFor` is not enough: "Two-step opens and closes" in the same file wins over any single `runFor` in the tests below.
 - Positions are asserted with `boundingBox()` relative to the trigger (or viewport for toasts), at the default 1280×720 viewport; layouts leave room on every side so nothing flips.
 - Done = `lint`, `typecheck`, `check:tests`, `test:e2e` pass locally (rule 9).
 
@@ -201,11 +201,13 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 
 All five page tasks touch disjoint files, so they cannot conflict with each other. Constraints: P1 before any parallel run; P2 before Toastr; at most 3 sessions at once (design doc sections 10–11).
 
-1. **Wave 0 — done (main session, sequential, small):** P1, then P2. Merge both.
+1. **Wave 0 — done (main session, sequential, small):** P1, then P2. Both merged.
 2. **Wave 1 — done (3 worktrees, `E2E_PORT` 4173/4174/4175):** Dialog, Popover, Tooltip. These use Mantine's own overlay components with no custom code, so they are the safest first parallel run.
 3. **Wave 2 (one at a time):** Window, then Toastr. Window is custom-built and benefits from Dialog's review findings; Toastr is the only page on the new dependency.
 
-For parallel runs, each worktree starts from the latest `main` and runs `npm ci` first (`node_modules` is per folder). rules-keeper does not edit `CLAUDE.md` inside page branches during a wave (two branches would both add the same new rule number and conflict): proposed rules go in each PR's "Proposed new rules", and one rules task after the wave applies them.
+For parallel runs, each worktree starts from the latest `main` and runs `npm ci` first (`node_modules` is per folder).
+
+rules-keeper does not edit `CLAUDE.md` inside page branches during a wave, Wave 2 included (in parallel runs, two branches would both add the same new rule number and conflict): proposed rules go in each PR's "Proposed new rules", and one rules task after the wave applies them.
 
 ## Done when
 
