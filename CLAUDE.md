@@ -59,6 +59,10 @@ One task = one branch = one PR. Never commit to `main` directly.
     _Why: 2026-12-18 — Deep-link status fix: the workflow only described page tasks, so it was unclear who makes infra changes._
 15. When a rule adds a duty to an agent role or to the PR report, update every affected file in the same task: that role's file in `.claude/agents/`, design doc section 8 (Agents), `.github/pull_request_template.md`.
     _Why: 2026-12-18 — rule 13 gave test-writer a new duty, but its agent file and the design doc still said it only tests finished pages._
+16. Every enabled interactive control, including one inside a hover card, is reachable by keyboard. An unreachable one is a bug: neither a PLAYGROUND-CHALLENGE nor a "page design" note (rule 4) excuses it. Natively disabled controls are exempt.
+    _Why: 2026-12-21 — Popover: "Delivery terms" inside the portalled hover card could not be reached by keyboard._
+17. Among buttons visible at the same time in one overlay, no accessible name contains another (case-insensitive, because `getByRole` matches substrings), unless marked as a PLAYGROUND-CHALLENGE. A button that changes its name after a click is fine.
+    _Why: 2026-12-21 — Dialog: the × "Close dialog" was planned as not colliding with the footer "Close", but a non-exact "Close" matches both; it reached review unmarked._
 
 <!-- New rules go above this line. Format:
 N. <rule>

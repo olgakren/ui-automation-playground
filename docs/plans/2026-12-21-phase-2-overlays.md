@@ -2,7 +2,7 @@
 
 > **For agentic workers:** each page task runs the CLAUDE.md workflow (page-builder → test-writer → testability round → reviewer → PR → rules-keeper). Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the five Overlays placeholders (Dialog, Window, Popover, Toastr, Tooltip) with real playground pages, each with its own e2e spec, built in 2–3 parallel worktrees.
+**Goal:** Replace the five Overlays placeholders (Dialog, Window, Popover, Toastr, Tooltip) with real playground pages, each with its own e2e spec. Wave 1 ran in parallel worktrees; that proved impractical while agents need manual approvals, so for now we run one session at a time (see Order).
 
 **Architecture:** Each page lives only in `src/pages/overlays/<page>/index.tsx` (helper components in the same folder) and is tested only in `tests/e2e/<page>.spec.ts`. Routes already exist in `src/routes.tsx`, and `shell.spec.ts` checks only h1 and URL, so no page task touches either. Two small infra tasks come first: a per-worktree test port, and the `@mantine/notifications` dependency for Toastr.
 
@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- One task = one branch = one worktree = one PR; never commit to `main`.
+- One task = one branch = one PR (plus its own worktree in parallel runs); never commit to `main`.
 - A page task changes only `src/pages/overlays/<page>/` and `tests/e2e/<page>.spec.ts` (rule 10).
 - `h1` equals the menu title: "Dialog", "Window", "Popover", "Toastr", "Tooltip" (rule 2).
-- No `data-testid` (rule 3); roles, labels, visible text only. Mantine close buttons (×) have no accessible name by default: every one gets `aria-label` through `closeButtonProps`, with a name that no other button in the same overlay shares.
+- No `data-testid` (rule 3); roles, labels, visible text only. Mantine close buttons (×) have no accessible name by default: every one gets `aria-label` through `closeButtonProps`, and no button name in an overlay contains the name of another button visible there at the same time (case-insensitive), unless marked as a PLAYGROUND-CHALLENGE.
 - Every intentional difficulty: `// PLAYGROUND-CHALLENGE: <what it trains>` plus, per rule 4, either "page design" and why, or (library quirk) why it was not fixed. The challenges below are all page design or our own behaviour; a library quirk found while building is fixed if it can be, otherwise marked with its reason and listed in the PR.
 - Mantine first (rule 11); the only new dependency in this phase is `@mantine/notifications` (design doc section 6 lists Mantine notifications).
 - Sample data invented (rule 12). UI text in English (rule 6).
-- Tests: no `waitForTimeout` (rule 8). Every "still open" / "nothing happened" assertion on timed behaviour, and every "not yet" check before a delay ends, follows "Timed checks (rule 8)" in `.claude/agents/test-writer.md`: `install({ time: T })` before `goto`, `pauseAt(T + 60_000)` right after `goto`. Stays-open / stays-closed / did-nothing checks `runFor` the shown value plus 1000 (at least 1000) before the assertion; "not yet" checks follow the exception there (no margin, then advance past the delay and assert the event). With the clock paused, a user's open or close is followed by `runFor(1000)`, a timed one by the shown value plus 1000, before its `toBeVisible` / `toBeHidden`.
+- Tests: no `waitForTimeout` (rule 8). Every "still open" / "nothing happened" assertion on timed behaviour, and every "not yet" check before a delay ends, follows "Timed checks (rule 8)" in `.claude/agents/test-writer.md`: `install({ time: T })` before `goto`, `pauseAt(T + 60_000)` right after `goto`. Stays-open / stays-closed / did-nothing checks `runFor` the shown value plus 1000 (at least 1000) before the assertion; "not yet" checks follow the exception there (no margin, then advance past the delay and assert the event). With the clock paused, a user's open or close is followed by `runFor(1000)`, a timed one by the shown value plus 1000, before its `toBeVisible` / `toBeHidden`. Where a timed open or close is a chain (delay, re-render, transition), one `runFor` is not enough: "Two-step opens and closes" in the same file wins over any single `runFor` in the tests below.
 - Positions are asserted with `boundingBox()` relative to the trigger (or viewport for toasts), at the default 1280×720 viewport; layouts leave room on every side so nothing flips.
 - Done = `lint`, `typecheck`, `check:tests`, `test:e2e` pass locally (rule 9).
 
@@ -65,7 +65,7 @@
 - "With a template": button "Open release notes" → the same modal shell with JSX children passed in (version heading, 3-item list); button "Got it".
 - "Returning a value": button "Enter your name" → modal "Your name" with text input "Name" (autofocused), buttons "Save" and "Cancel". Page shows "Returned: <name>" or "Dialog was cancelled"; Escape and backdrop also count as cancel.
 - "Closing rules": "Open dismissible dialog" (Escape, backdrop and × "Close dialog" close it) and "Open locked dialog" (no ×, Escape and backdrop do nothing; only "I understand" closes it).
-- Every × that is shown is named "Close dialog", so it never collides with a footer "Close".
+- Every × that is shown is named "Close dialog". It does collide with a footer "Close" by substring: a non-exact `name: 'Close'` matches both. The Dialog page marks this as a PLAYGROUND-CHALLENGE (trains `{ exact: true }`).
 
 **PLAYGROUND-CHALLENGEs:**
 
@@ -137,7 +137,7 @@
 - The page imports `@mantine/notifications/styles.css` and renders its own `<Notifications limit={3} />`.
 - Select "Position" (Top left, Top center, Top right, Bottom left, Bottom center, Bottom right; default Top right).
 - Radio group "Type" (Info, Success, Warning, Error); each toast's icon has `role="img"` and `aria-label="<type>"`, plus the type's color.
-- Inputs "Title", "Message" (prefilled with invented text); number input "Duration (ms)" (default 3000; the page maps 0 to `autoClose: false`, so the toast stays until closed).
+- Inputs "Title", "Message" (prefilled with invented text); number input "Duration (ms)" (default 3000; the page maps 0 to `autoClose: false`, so the toast stays until closed). It sets `hideControls`: Mantine's up/down buttons can't be reached by keyboard, which breaks rule 16; typing and the arrow keys still work.
 - Checkboxes "Close on click" and "Show close button" (× named "Close toast").
 - Buttons "Show toast" and "Clear all"; text "Toasts shown: N" (counts every "Show toast", not reset by "Clear all").
 
@@ -169,6 +169,8 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 - `the limit counts each position on its own` — duration 0: 3 toasts Top right and 1 Bottom left → 4 visible.
 - `counter counts every shown toast and survives Clear all`.
 
+**Open point (test-writer):** a toast's timed close is probably a two-step chain (see "Two-step opens and closes" in `.claude/agents/test-writer.md`), but a toast has no `aria-expanded` to wait on between the steps. test-writer finds a reliable two-step wait in the browser, and the result goes into the PR's "Proposed new rules".
+
 ### Task 5: Tooltip (`overlays/tooltip`) — Mantine `Tooltip`
 
 **Controls:**
@@ -197,13 +199,17 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 
 ## Order and parallel worktrees
 
+**One session at a time for now.** Parallel sessions proved impractical while agents need manual approvals. The worktree and port instructions below stay for later.
+
 All five page tasks touch disjoint files, so they cannot conflict with each other. Constraints: P1 before any parallel run; P2 before Toastr; at most 3 sessions at once (design doc sections 10–11).
 
-1. **Wave 0 (main session, sequential, small):** P1, then P2. Merge both.
-2. **Wave 1 (3 worktrees, `E2E_PORT` 4173/4174/4175):** Dialog, Popover, Tooltip. These use Mantine's own overlay components with no custom code, so they are the safest first parallel run.
-3. **Wave 2 (2 worktrees):** Window and Toastr. Window is custom-built and benefits from Dialog's review findings; Toastr is the only page on the new dependency.
+1. **Wave 0 — done (main session, sequential, small):** P1, then P2. Both merged.
+2. **Wave 1 — done (3 worktrees, `E2E_PORT` 4173/4174/4175):** Dialog, Popover, Tooltip. These use Mantine's own overlay components with no custom code, so they are the safest first parallel run.
+3. **Wave 2 (one at a time):** Window, then Toastr. Window is custom-built and benefits from Dialog's review findings; Toastr is the only page on the new dependency.
 
-Each worktree starts from the latest `main` and runs `npm ci` first (`node_modules` is per folder). rules-keeper does not edit `CLAUDE.md` inside page branches during a wave (two branches would both add "rule 16" and conflict): proposed rules go in each PR's "Proposed new rules", and one rules task after the wave applies them.
+For parallel runs, each worktree starts from the latest `main` and runs `npm ci` first (`node_modules` is per folder).
+
+rules-keeper does not edit `CLAUDE.md` inside page branches during a wave, Wave 2 included (in parallel runs, two branches would both add the same new rule number and conflict): proposed rules go in each PR's "Proposed new rules", and one rules task after the wave applies them.
 
 ## Done when
 
