@@ -49,7 +49,7 @@
 **Files:** `package.json`, `package-lock.json`.
 
 - [x] `npm install @mantine/notifications@9.9.1` (its peer dependency requires exactly `@mantine/core` 9.9.1); saved as `^9.9.1`, like core.
-- [x] Nothing else: the Toastr page imports the styles and renders its own `<Notifications />` (Task 4), so `main.tsx` stays untouched and toasts do not survive navigation.
+- [x] Nothing else: the Toastr page imports the styles and renders its own `<Notifications />` (Task 4), so `main.tsx` stays untouched. Corrected in Task 4 (PR #21): this alone does not clear toasts on navigation. The store is global and nothing clears it on unmount, so shown and queued toasts would come back on return; the page calls `notifications.clean()` when it unmounts.
 - [x] No testability change → no test-writer step. Verify: all four checks green.
 - [x] The three open Toastr points are verified (see Task 4, "Verified in P2").
 
@@ -154,7 +154,7 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 - **`limit`: per position** (same function: groups by position, then `index < limit` per group). With `limit={2}` and 3 toasts in each of two positions, 4 were visible (2 per position) and 1 per position queued. The queue test keeps all its toasts in one position.
 - **Hover pause: all toasts, by default** (`node_modules/@mantine/notifications/esm/Notifications.mjs`: default `pauseResetOnHover: "all"` → `paused: hoveredCount > 0` for every toast; `NotificationContainer.mjs` `handleAutoClose` sets a new full `setTimeout`): hovering one toast paused a toast in another position too. `"notification"` pauses only the hovered one. Leaving restarts the timer at the full duration (a reset, not a resume). Focus does **not** pause in the default layout: the focus/blur handlers exist only when `layout="stacked"` (`NotificationContainer.mjs`, `handleFocusCapture = isStackedLayout ? …`). The page keeps the default layout, so keyboard-only users cannot pause a toast; page-builder may note that as page design.
 - Other defaults page-builder should know: exit/enter transition 250 ms (hidden, within rule 8's 1000 ms cap); `autoClose` default 4000 ms (the page always sets its own); `allowDragDismiss` and `allowScrollDismiss` default `true` (a pointer drag, mouse or touch, of more than about 35% of the toast's width or a fast flick, or a horizontal wheel scroll over a toast, dismisses it). page-builder decides whether to keep them; if kept, it is page design per rule 4.
-- Layout: keep the configurator form out of all six toast areas at 1280×720. A toast that appears under a resting pointer can get `mouseenter` and, with `"all"`, pause every toast, which would break the timing tests.
+- Layout (corrected in PR #21: with the default 440 px container the three columns span the whole width at 1280×720, so the form can't stay out of all six toast areas): "Position", "Title", "Show toast" and "Clear all" are never covered by up to 3 toasts with the default texts in any one position, and the open "Position" list shows above toasts. Other fields may be covered while toasts are shown. The page uses a 360 px container. The reason to keep these controls clear: a toast that appears under a resting pointer can get `mouseenter` and, with `"all"`, pause every toast, which would break the timing tests.
 
 **Tests** (`tests/e2e/toastr.spec.ts`), paused clock (install before `goto`, `pauseAt` after) in every timing test:
 
@@ -169,7 +169,7 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 - `the limit counts each position on its own` — duration 0: 3 toasts Top right and 1 Bottom left → 4 visible.
 - `counter counts every shown toast and survives Clear all`.
 
-**Open point (test-writer):** a toast's timed close is probably a two-step chain (see "Two-step opens and closes" in `.claude/agents/test-writer.md`), but a toast has no `aria-expanded` to wait on between the steps. test-writer finds a reliable two-step wait in the browser, and the result goes into the PR's "Proposed new rules".
+**Open point, resolved (PR #21):** a toast's timed close is a two-step chain: the duration timer starts the exit, then a second 250 ms timer removes the toast. It has no `aria-expanded`, so the tests wait on its opacity between the steps; see "Two-step opens and closes" in `.claude/agents/test-writer.md`.
 
 ### Task 5: Tooltip (`overlays/tooltip`) — Mantine `Tooltip`
 
@@ -205,7 +205,7 @@ All five page tasks touch disjoint files, so they cannot conflict with each othe
 
 1. **Wave 0 — done (main session, sequential, small):** P1, then P2. Both merged.
 2. **Wave 1 — done (3 worktrees, `E2E_PORT` 4173/4174/4175):** Dialog, Popover, Tooltip. These use Mantine's own overlay components with no custom code, so they are the safest first parallel run.
-3. **Wave 2 (one at a time):** Window, then Toastr. Window is custom-built and benefits from Dialog's review findings; Toastr is the only page on the new dependency.
+3. **Wave 2 — done (one at a time):** Window, then Toastr. Window is custom-built and benefits from Dialog's review findings; Toastr is the only page on the new dependency.
 
 For parallel runs, each worktree starts from the latest `main` and runs `npm ci` first (`node_modules` is per folder).
 
@@ -213,5 +213,5 @@ rules-keeper does not edit `CLAUDE.md` inside page branches during a wave, Wave 
 
 ## Done when
 
-- [ ] P1, P2 and five page PRs merged, CI green, the five pages live on the site.
-- [ ] No Overlays page still renders "Coming soon".
+- [x] P1, P2 and five page PRs merged, CI green, the five pages live on the site.
+- [x] No Overlays page still renders "Coming soon".

@@ -146,7 +146,7 @@ Each parallel task is a separate branch in a separate `git worktree` (a separate
 | ----- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | 0     | Skeleton: Vite/React, header, menu, theme, routing, empty pages; agents, `CLAUDE.md`, hooks, CI, deploy; first deploy online | Claude in chat (foundation)                         |
 | 1     | Forms (Form Layouts, Datepicker)                                                                                             | Owner + agents (first practice, one task at a time) |
-| 2     | Overlays (5 pages)                                                                                                           | one session at a time for now (section 10)          |
+| 2     | Overlays (5 pages) — done                                                                                                    | one session at a time for now (section 10)          |
 | 3     | Extra (Calendar, Drag & Drop, File Download)                                                                                 | one session at a time for now (section 10)          |
 | 4     | Tables                                                                                                                       |                                                     |
 | 5     | Charts + Dashboard                                                                                                           |                                                     |
