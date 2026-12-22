@@ -21,13 +21,13 @@
 - Every intentional difficulty: `// PLAYGROUND-CHALLENGE: <what it trains>` plus, per rule 4, "page design" and why, or (library quirk) why it was not fixed. All are listed in the PR.
 - New dependencies in this phase: `@dnd-kit/core` and `jspdf` only (rule 11; design doc section 6 lists both).
 - Every enabled control is reachable by keyboard (rule 16). Sample data invented (rule 12). UI text in English (rule 6).
-- **No paused clock in this phase.** Calendar has nothing timed. On the other two pages the libraries need running timers: dnd-kit's keyboard sensor starts in a `setTimeout`, and jsPDF's save clicks its link in one. So "nothing happened" is proved another way, per page: wait for the event that ends the action, then check (Drag & Drop; a later drag where the action announces nothing), or run a later action and check that only its result arrived (File Download). Task R1 adds this exception to rule 8.
+- **Clock (rule 8).** Calendar has nothing timed. Drag & Drop's keyboard tests use the paused clock and `runFor`; in its mouse drags and its form no timer decides a result. File Download can't use the paused clock: jsPDF's save clicks its download link in a `setTimeout`, queued only after the library has loaded, at a moment a test can't see. So there "nothing happened" is proved by a later action, checking that only its result arrived. Task R1 adds this exception to rule 8.
 - Field limits are checked on submit, not with `maxLength`: it would cut the text, and the "too long" error could never show.
 - Done = `lint`, `typecheck`, `check:tests`, `test:e2e` pass locally (rule 9).
 
 ## Review Focus
 
-1. A test that waits by repeating a key press passes on a page that needs 20 presses → Drag & Drop: settle once, then assert on a single press.
+1. A test that waits by repeating a key press passes on a page that needs 20 presses → Drag & Drop: one `runFor` after the pick-up, then assert on a single press.
 2. A check that a file was not downloaded, made right after the click, passes before the download starts → File Download: "later action" checks.
 3. A calendar that opens on a hard-coded month passes if tests fix the date in that same month → Calendar: two different fixed dates.
 4. The dragged card overlaps a column while the pointer is outside it → Drag & Drop: the gap test, which first proves the overlap.
@@ -41,11 +41,10 @@
 
 **Files:** `CLAUDE.md` (rule 8, through rules-keeper), and to match it (rule 15): `.claude/agents/test-writer.md`, `.claude/agents/reviewer.md`, design doc section 8, `.github/pull_request_template.md`.
 
-Why: rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't pause it (Global Constraints), so the reviewer would have to block both.
+Why: rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download can't pause it (Global Constraints), so the reviewer would have to block it. Drag & Drop was planned to need the exception too, until a probe showed that it works on the paused clock (Task 3, "Verified").
 
-- [x] The exception applies only when a library needs its own timers running for the action under test, and a comment in the spec names that timer. Overlay checks (stays open, stays closed) keep the paused clock.
-- [x] Instead of the clock, the test must prove the "did nothing" in one of two ways: wait for the event that ends the action, when its result appears in the same render; or do a later action whose result would arrive after the wrong one, and check the full list of results.
-- [x] One zero-delay `setTimeout` in `page.evaluate` is allowed to let a library timer that is already queued run first (Task 3, `pickUp`). Any longer delay is a fixed wait.
+- [x] The exception applies only when a library needs its own timer for the action under test, or for the wrong effect the check rules out, and the test can't see when that timer is queued. A comment in the spec names the timer. Overlay checks keep the paused clock.
+- [x] Instead of the clock, the test must prove the "did nothing" with a later action whose result would arrive after the wrong one, and check the full list of results.
 - [x] No testability change → no test-writer step. Verify: all four checks green.
 
 ### Task P1: `@dnd-kit/core` and `jspdf` dependencies
@@ -195,22 +194,17 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 
 **Verified:**
 
-- The lost key is real: with `aria-pressed="true"` already on the handle, an arrow pressed at once worked in 10 of 30 runs. With the settle step below: 30 of 30, and Escape 15 of 15. On a paused clock the arrow never worked.
-- With dnd-kit's default 25 px step, settle plus one ArrowRight does not reach "Done", so the single-press test fails on such a page, as it should.
+- The lost key is real: with `aria-pressed="true"` already on the handle, an arrow pressed at once worked in 10 of 30 runs. On a paused clock it never worked without `runFor` (0 of 30).
+- With the clock paused and `runFor(1000)` after the "Picked up" text, a probe in Chromium passed 30 of 30 runs each: ArrowRight and Space move the task; Escape cancels; ArrowRight, ArrowLeft and Space leave it in its own column. After each, one more `runFor(1000)`, and focus is on the task's handle.
+- With dnd-kit's default 25 px step, one ArrowRight after `pickUp` does not reach "Done", so the single-press test fails on such a page, as it should.
 - With the pointer in the gap and the card over "Done", `pointerWithin` leaves the task where it was, and the default `rectIntersection` moves it.
-- dnd-kit itself returns focus to the moved task's handle after a keyboard drop. After a mouse drop it does not: focus is lost to `body`, because the card is removed from one list and created in the other. With an effect that focuses the handle after the move, it is focused.
+- dnd-kit itself returns focus to the moved task's handle after a keyboard drop, in a `requestAnimationFrame`: on the paused clock focus stays on `body` until `runFor` (30 of 30). After a mouse drop it does not: focus is lost to `body`, because the card is removed from one list and created in the other. With an effect that focuses the handle after the move, it is focused.
 - Without the getter's `preventDefault`, the page scrolled during a drag (ArrowDown at 330 px height: 0 → 40; ArrowUp at 250 px: 194 → 154), and the `defaultPrevented` check in the tests below read `false` for both keys. With it, no scroll and `true` for both.
 - Tab also drops during a keyboard drag (dnd-kit's default end keys: Space, Enter, Tab), and focus stays on the handle. Kept as page design; without it, Tab would move focus away in the middle of a drag.
 
-**Tests** (`tests/e2e/drag-drop.spec.ts`), real clock.
+**Tests** (`tests/e2e/drag-drop.spec.ts`). Keyboard tests run on the paused clock ("Timed checks (rule 8)" in `test-writer.md`), all others on the real one. None uses rule 8's exception: in mouse drags and in the "New task" form no timer decides the result.
 
-`pickUp(task)` for keyboard tests: focus the handle, press Space, expect `aria-pressed="true"` and the "Picked up" text, then settle:
-
-```ts
-// dnd-kit starts listening for keys in a zero-delay setTimeout queued during the pick-up.
-// Browsers run equal timers in order, so ours, queued later, fires after it. No time is waited.
-await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
-```
+`pickUp(task)` for keyboard tests: focus the handle, press Space, expect `aria-pressed="true"` and the "Picked up" text, then `runFor(1000)`: it fires the zero-delay `setTimeout` in which dnd-kit starts listening for keys.
 
 Then each key is pressed **once** and its announcement asserted. Never repeat a key until it works.
 
@@ -218,7 +212,7 @@ Mouse tests press on the handle, move in steps, and wait for the "is over" / "is
 
 Every "changes nothing" check first waits for the text that ends the drag, then compares both lists in full, in order; the text and the lists change in the same render. Where the action announces nothing, it waits for the text of a later drag instead.
 
-Only the keyboard checks use rule 8's real-timers exception; their comment names the `setTimeout` in dnd-kit's `KeyboardSensor.attach`. In mouse drags and in the "New task" form no timer decides the result, so those checks need neither the clock nor the exception.
+In keyboard tests, `runFor(1000)` comes between the text that ends the drag and any check of the lists or of focus: dnd-kit restores focus in a `requestAnimationFrame`, which the paused clock holds.
 
 - `shows both columns with their tasks`.
 - `mouse: moves a task to Done and back` — it lands at the end of the list both times.
@@ -238,7 +232,7 @@ Only the keyboard checks use rule 8's real-timers exception; their comment names
 - `rejects a bad name` — empty, only spaces, 61 characters, a duplicate in each column in different case, and one with spaces around it: error text, both lists unchanged. The error goes away on the next edit.
 - `deleting moves focus` — a middle task → the next "Delete"; the last one → the previous; the only one → "New task". Both lists checked.
 - `a deleted name can be used again`; `a moved task still counts as a duplicate`.
-- `the lists reset after leaving the page` — change them, go to another page through the sidebar and back.
+- `the lists reset after leaving the page` — change them by adding a task and deleting one, not by dragging; go to another page through the sidebar and back. For 50 ms after a mouse drop dnd-kit stops clicks from reaching React, so a quick sidebar click could reload the whole page, and the lists would reset even on a page that wrongly keeps them.
 
 ---
 
@@ -246,13 +240,13 @@ Only the keyboard checks use rule 8's real-timers exception; their comment names
 
 One session at a time (design doc section 10): **R1 → P1 → File Download → Calendar → Drag & Drop.** Each starts from the latest `main` after the previous PR is merged.
 
-R1 goes first, so both pages that need the exception are reviewed against the new rule. File Download is the smallest page and proves the dynamic import in the real build. Calendar needs no new dependency and reuses Datepicker's patterns. Drag & Drop has the most custom behaviour, so it goes last.
+R1 goes first, so File Download, the page that needs the exception, is reviewed against the new rule. File Download is the smallest page and proves the dynamic import in the real build. Calendar needs no new dependency and reuses Datepicker's patterns. Drag & Drop has the most custom behaviour, so it goes last.
 
 After R1, rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go in each PR's "Proposed new rules", and one rules task after the phase applies them.
 
 ## Decisions (owner, 2026-12-22)
 
-1. **Rule 8 and the clock:** a narrow exception, as its own rules task before everything else → Task R1.
+1. **Rule 8 and the clock:** a narrow exception, as its own rules task before everything else → Task R1. For jsPDF only, after the dnd-kit probe.
 2. **Neighbouring days in Calendar:** hidden, page design; Datepicker keeps showing them → Task 2.
 3. **Focus after a mouse drop** into the other column: on the moved task's handle, as after a keyboard drop → Task 3.
 
