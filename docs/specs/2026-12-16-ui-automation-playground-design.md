@@ -142,15 +142,15 @@ Each parallel task is a separate branch in a separate `git worktree` (a separate
 
 ## 11. Phases
 
-| Phase | What                                                                                                                         | Who                                                 |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 0     | Skeleton: Vite/React, header, menu, theme, routing, empty pages; agents, `CLAUDE.md`, hooks, CI, deploy; first deploy online | Claude in chat (foundation)                         |
-| 1     | Forms (Form Layouts, Datepicker)                                                                                             | Owner + agents (first practice, one task at a time) |
-| 2     | Overlays (5 pages) — done                                                                                                    | one session at a time for now (section 10)          |
-| 3     | Extra (Calendar, Drag & Drop, File Download)                                                                                 | one session at a time for now (section 10)          |
-| 4     | Tables                                                                                                                       |                                                     |
-| 5     | Charts + Dashboard                                                                                                           |                                                     |
-| 6     | Auth                                                                                                                         |                                                     |
+| Phase | What                                                                                                                                | Who                                                         |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 0     | Skeleton: Vite/React, header, menu, theme, routing, empty pages; agents, `CLAUDE.md`, hooks, CI, deploy; first deploy online — done | Claude in chat (foundation)                                 |
+| 1     | Forms (Form Layouts, Datepicker) — done                                                                                             | Owner + agents (first practice, one task at a time)         |
+| 2     | Overlays (5 pages) — done                                                                                                           | Wave 1 in parallel, then one session at a time (section 10) |
+| 3     | Extra (Calendar, Drag & Drop, File Download)                                                                                        | one session at a time for now (section 10)                  |
+| 4     | Tables                                                                                                                              |                                                             |
+| 5     | Charts + Dashboard                                                                                                                  |                                                             |
+| 6     | Auth                                                                                                                                |                                                             |
 
 The order of phases 1–6 can change.
 

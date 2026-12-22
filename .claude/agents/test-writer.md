@@ -27,7 +27,7 @@ Steps:
 3. Write `tests/e2e/<page-slug>.spec.ts`:
    - Locators: `getByRole`, `getByLabel`, `getByPlaceholder`, `getByText`, in that order of preference. CSS/XPath only when nothing else works, with a comment why.
    - Web-first assertions only. No `waitForTimeout`.
-   - A test that a control is absent must also see hidden ones: `includeHidden: true`, or a CSS locator with a comment why. A plain `getByRole` skips `aria-hidden` elements, so it passes even when the control is there. Example: the up/down buttons test in `tests/e2e/toastr.spec.ts`.
+   - A test that a control is absent must also see hidden ones: `includeHidden: true`, or a CSS locator with a comment why. A plain `getByRole` skips `aria-hidden` elements, so it passes even when the control is there. Don't filter by name if the control may have none; list all buttons in the section, as the example does. Example: the up/down buttons test in `tests/e2e/toastr.spec.ts`.
    - Timed checks: follow "Timed checks (rule 8)" below.
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
