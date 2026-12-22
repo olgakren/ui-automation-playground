@@ -4,7 +4,7 @@
 
 **Goal:** Replace the three Extra placeholders (Calendar, Drag & Drop, File Download) with real playground pages, each with its own e2e spec.
 
-**Architecture:** Each page lives only in `src/pages/extra/<page>/` (helper components in the same folder) and is tested only in `tests/e2e/<page>.spec.ts`. Routes already exist in `src/routes.tsx`, and `shell.spec.ts` checks only h1 and URL, so no page task touches either. One small infra task comes first: the two new dependencies.
+**Architecture:** Each page lives only in `src/pages/extra/<page>/` (helper components in the same folder) and is tested only in `tests/e2e/<page>.spec.ts`. Routes already exist in `src/routes.tsx`, and `shell.spec.ts` checks only h1 and URL, so no page task touches either. Two small tasks come first: a rules task (an exception to rule 8) and an infra task (the two new dependencies).
 
 **Tech Stack:** React, Mantine 9.9 (`DatePicker` from `@mantine/dates`), `@dnd-kit/core` 6.3.1, `jspdf` 4.2.1, Playwright.
 
@@ -21,7 +21,7 @@
 - Every intentional difficulty: `// PLAYGROUND-CHALLENGE: <what it trains>` plus, per rule 4, "page design" and why, or (library quirk) why it was not fixed. All are listed in the PR.
 - New dependencies in this phase: `@dnd-kit/core` and `jspdf` only (rule 11; design doc section 6 lists both).
 - Every enabled control is reachable by keyboard (rule 16). Sample data invented (rule 12). UI text in English (rule 6).
-- **No paused clock in this phase.** Calendar has nothing timed. On the other two pages the libraries need running timers: dnd-kit's keyboard sensor starts in a `setTimeout`, and jsPDF's save clicks its link in one. So "nothing happened" is proved another way, per page: wait for the event that ends the action, then check (Drag & Drop), or run a later action and check that only its result arrived (File Download). See Open questions, 1.
+- **No paused clock in this phase.** Calendar has nothing timed. On the other two pages the libraries need running timers: dnd-kit's keyboard sensor starts in a `setTimeout`, and jsPDF's save clicks its link in one. So "nothing happened" is proved another way, per page: wait for the event that ends the action, then check (Drag & Drop), or run a later action and check that only its result arrived (File Download). Task R1 adds this exception to rule 8.
 - Field limits are checked on submit, not with `maxLength`: it would cut the text, and the "too long" error could never show.
 - Done = `lint`, `typecheck`, `check:tests`, `test:e2e` pass locally (rule 9).
 
@@ -35,7 +35,18 @@
 
 ---
 
-## Prerequisites (infra, rule 14: main session makes the change → test-writer only if a testability change is listed → reviewer → PR)
+## Prerequisites (main session makes the change → test-writer only if a testability change is listed → reviewer → PR)
+
+### Task R1: a narrow exception to rule 8
+
+**Files:** `CLAUDE.md` (rule 8, through rules-keeper), and to match it (rule 15): `.claude/agents/test-writer.md`, `.claude/agents/reviewer.md`, design doc section 8, `.github/pull_request_template.md`.
+
+Why: rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't pause it (Global Constraints), so the reviewer would have to block both.
+
+- [ ] The exception applies only when a library needs its own timers running for the action under test, and a comment in the spec names that timer. Overlay checks (stays open, stays closed) keep the paused clock.
+- [ ] Instead of the clock, the test must prove the "did nothing" in one of two ways: wait for the event that ends the action, when its result appears in the same render; or do a later action whose result would arrive after the wrong one, and check the full list of results.
+- [ ] One zero-delay `setTimeout` in `page.evaluate` is allowed to let a library timer that is already queued run first (Task 3, `pickUp`). Any longer delay is a fixed wait.
+- [ ] No testability change → no test-writer step. Verify: all four checks green.
 
 ### Task P1: `@dnd-kit/core` and `jspdf` dependencies
 
@@ -104,7 +115,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - Clicking the selected single date again keeps it (`allowDeselect` stays off, Mantine's default). `allowSingleDateInRange` is on, as on Datepicker.
 - `getDayProps` adds `aria-pressed` (true on the single date, or on both ends of the range; false on every other day, days between the ends included) and `aria-current="date"` on today. `highlightToday` is on, so today is also visible: Mantine's default shows nothing.
 - `ariaLabels` as on Datepicker: "Previous month", "Next month", "Choose month", and the year and decade ones. In the decade view the heading ("2020 – 2029") is plain text, not a button.
-- `hideOutsideDates` is on. Mantine's default shows days of the neighbouring months, and then an arrow key from May 31 goes to June 1 inside the May grid while the heading still says May. With it on, the calendar turns to June. It also means a range across two months needs real navigation. See Open questions, 2.
+- `hideOutsideDates` is on. Mantine's default shows days of the neighbouring months, and then an arrow key from May 31 goes to June 1 inside the May grid while the heading still says May. With it on, the calendar turns to June. It also means a range across two months needs real navigation. The code comment says "page design" and gives this reason. Datepicker stays as it is, with those days shown.
 
 **PLAYGROUND-CHALLENGEs:**
 
@@ -145,6 +156,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - Each task: button "Move <task>" at the left edge of the card (the drag handle), its text, button "Delete <task>". The handle gets the drag listeners (`setActivatorNodeRef`), the card does not, so no button sits inside another. The handle has `touch-action: none`.
 - Text input "New task" and button "Add task" in a form; Enter works too. The trimmed name must have 1–60 characters: "Enter a task name", "Use 60 characters or fewer"; a name that exists in either column, ignoring case: "This task already exists". Shown as the input's own error, gone on the next edit. A new task goes to the end of "To do", the field is emptied, and focus is in the field, whichever way it was added.
 - Tasks move between columns only and land at the end. A drop on the task's own column, or outside both, changes nothing.
+- After a drop into the other column, by mouse or by keyboard, focus is on the moved task's handle.
 - After a delete, focus goes to the next task's "Delete" button in that column, else the previous one, else "New task".
 - State is React state and resets on leaving the page.
 - Visible hint: "Drag a task by its handle, or focus the handle and press Space, then use the left and right arrow keys."
@@ -154,6 +166,7 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - Collision check: `pointerWithin` when `pointerCoordinates` is set, else `rectIntersection`. They are null for a keyboard drag.
 - Coordinate getter for the keyboard: Right → a point inside "Done", Left → inside "To do" (from `context.droppableRects`), up/down → the current coordinates. If the task is already over that column, also return the current coordinates. The getter calls `event.preventDefault()` itself for all four arrows: on a page that can scroll, the sensor may return before its own `preventDefault`, and the page scrolls under the dragged card.
 - No `DragOverlay`: the card itself moves with `transform`. An overlay would put a second "Move <task>" button on the page during a drag. The columns need `overflow: visible`, or they clip the card. No transition on the card, so there is no drop animation.
+- dnd-kit restores focus only after keyboard drags, so the page focuses the moved task's handle itself after a mouse drop, in an effect that runs once the task is in its new list.
 - Task ids are generated, never the name. The announcements read names from the drag `data`.
 - **dnd-kit's "picked up" message is never heard by default:** right after `onDragStart` it calls `onDragOver` for the task's own column, and that text replaces the first at once. `onDragOver` returns `undefined` for the own column until the task has left it once.
 
@@ -184,8 +197,8 @@ Verified: `@dnd-kit/core` accepts React ≥ 16.8. `jspdf` also installs its opti
 - The lost key is real: with `aria-pressed="true"` already on the handle, an arrow pressed at once worked in 10 of 30 runs. With the settle step below: 30 of 30, and Escape 15 of 15. On a paused clock the arrow never worked.
 - With dnd-kit's default 25 px step, settle plus one ArrowRight does not reach "Done", so the single-press test fails on such a page, as it should.
 - With the pointer in the gap and the card over "Done", `pointerWithin` leaves the task where it was, and the default `rectIntersection` moves it.
-- dnd-kit itself returns focus to the moved task's handle after a keyboard drop. After a mouse drop, focus is lost to `body`. See Open questions, 3.
-- In a 330 px high viewport, ArrowDown during a drag scrolled the page (0 → 40 → 80) without that `preventDefault`, and not at all with it.
+- dnd-kit itself returns focus to the moved task's handle after a keyboard drop. After a mouse drop it does not: focus is lost to `body`, because the card is removed from one list and created in the other. With an effect that focuses the handle after the move, it is focused.
+- Without the getter's `preventDefault`, the page scrolled during a drag (ArrowDown at 330 px height: 0 → 40; ArrowUp at 250 px: 194 → 154), and the `defaultPrevented` check in the tests below read `false` for both keys. With it, no scroll and `true` for both.
 - Tab also drops during a keyboard drag (dnd-kit's default end keys: Space, Enter, Tab), and focus stays on the handle. Kept as page design; without it, Tab would move focus away in the middle of a drag.
 
 **Tests** (`tests/e2e/drag-drop.spec.ts`), real clock.
@@ -206,6 +219,7 @@ Every "changes nothing" check first waits for the text that ends the drag, then 
 
 - `shows both columns with their tasks`.
 - `mouse: moves a task to Done and back` — it lands at the end of the list both times.
+- `mouse: focus is on the moved task's handle after the drop` — wait for "was moved to", then `toBeFocused`; in both directions. Fails without the page's own focus step: focus is then on `body`.
 - `mouse: a drop on its own column changes nothing` — the first of three tasks: out to the gap ("is not over a column"), back below the last task ("is over To do"), release: "stays in To do", same order. Without the way out there is no text to wait for, because the first "is over" for its own column is suppressed.
 - `mouse: only the handle starts a drag` — press on the task's text, move over "Done", release; then drag another task by its handle and wait for its "was moved to" text. Only that second task has moved.
 - `mouse: a drop with the pointer between the columns changes nothing` — pointer in the middle of the gap; first assert with `boundingBox()` that the card overlaps "Done" and the pointer is outside both; "is not over a column"; release; both lists unchanged.
@@ -227,20 +241,20 @@ Every "changes nothing" check first waits for the text that ends the drag, then 
 
 ## Order
 
-One session at a time (design doc section 10): **P1 → File Download → Calendar → Drag & Drop.** If Open question 1 is approved, its rules task goes between P1 and File Download. Each starts from the latest `main` after the previous PR is merged.
+One session at a time (design doc section 10): **R1 → P1 → File Download → Calendar → Drag & Drop.** Each starts from the latest `main` after the previous PR is merged.
 
-File Download is the smallest and proves the dynamic import in the real build. Calendar needs no new dependency and reuses Datepicker's patterns. Drag & Drop has the most custom behaviour, so it goes last.
+R1 goes first, so both pages that need the exception are reviewed against the new rule. File Download is the smallest page and proves the dynamic import in the real build. Calendar needs no new dependency and reuses Datepicker's patterns. Drag & Drop has the most custom behaviour, so it goes last.
 
-rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go in each PR's "Proposed new rules", and one rules task after the phase applies them.
+After R1, rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go in each PR's "Proposed new rules", and one rules task after the phase applies them.
 
-## Open questions
+## Decisions (owner, 2026-12-22)
 
-1. **Rule 8 and the clock.** Rule 8 asks for a paused `page.clock` in every "did nothing" check on a page that runs a timer. File Download and Drag & Drop can't do that (Global Constraints). As written, the reviewer would report it as a blocker. Proposal: a small rules task before File Download, through rules-keeper: add this exception to rule 8 in `CLAUDE.md`, and update `.claude/agents/test-writer.md`, `.claude/agents/reviewer.md`, design doc section 8 and the PR template to match (rule 15), including the zero-delay settle step.
-2. **Neighbouring days in Calendar.** The plan hides them; Datepicker shows them. Keep the difference?
-3. **Focus after a mouse drop** is lost to `body`. The plan leaves it, because only the keyboard case was asked for. Should the page also focus the moved task's handle there?
+1. **Rule 8 and the clock:** a narrow exception, as its own rules task before everything else → Task R1.
+2. **Neighbouring days in Calendar:** hidden, page design; Datepicker keeps showing them → Task 2.
+3. **Focus after a mouse drop** into the other column: on the moved task's handle, as after a keyboard drop → Task 3.
 
 ## Done when
 
-- [ ] P1 and three page PRs merged, CI green, the three pages live on the site.
+- [ ] R1, P1 and three page PRs merged, CI green, the three pages live on the site.
 - [ ] No Extra page still renders "Coming soon".
 - [ ] Phase 3 is marked done in design doc section 11.
