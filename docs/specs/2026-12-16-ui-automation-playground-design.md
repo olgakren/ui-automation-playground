@@ -120,6 +120,8 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 - **Infra task** (a task that changes no UI: build, deploy, test server, config, dependencies): the main session makes the change itself → test-writer adds a test for each listed testability change → (testability findings → main session fixes → test-writer) → reviewer → PR.
 - A library quirk may stay as a PLAYGROUND-CHALLENGE only when fixing it is unsafe or impossible (rule 4): page-builder says why in the challenge comment, the reviewer checks the reason, and the PR lists it. A library default kept on purpose is page design, not a quirk: its comment says so and why.
 - Timed stays-open / stays-closed / did-nothing assertions follow the clock procedure in `.claude/agents/test-writer.md` (rule 8); page-builder shows on the page any delay or timeout that with its transition exceeds 1000 ms, and the reviewer checks both.
+- Every enabled interactive control is reachable by keyboard, and no challenge mark or "page design" note excuses one that isn't (rule 16); button names visible together in one overlay don't contain one another unless marked as a PLAYGROUND-CHALLENGE (rule 17): page-builder builds it so, the reviewer checks it.
+- Each role that serves the site uses its own port, derived from the session port (`E2E_PORT`, default 4173): test-writer the port itself, the reviewer's throwaway copy + 100, page-builder's own checks + 200. Details are in the agent files.
 - Every testability change has an e2e test, and every assertion meant to rely on it fails without it; the reviewer checks this on a build without the change, assertion by assertion. The PR lists change → test → assertions (rule 13). A rule that gives an agent or the PR a new duty is written into that agent's file, this section or the PR template in the same task (rule 15).
 
 ## 9. Rules and checks
@@ -134,7 +136,9 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 
 ## 10. Parallel work
 
-Each task is a separate branch in a separate `git worktree` (a separate folder) with its own Claude Code session, so sessions don't interfere. Each parallel session is launched with its own e2e test port, e.g. `E2E_PORT=4174 claude` (4173, 4174, 4175); its agents inherit it, so its tests never run against another worktree's server. Each worktree runs `npm ci` first (`node_modules` is per folder). Each session ends with a PR whose description follows the report template: what was done, which tests, what didn't work, which new rules are proposed. The project owner reads the reports and merges.
+**For now we run one session at a time.** Parallel sessions proved impractical in phase 2, Wave 1, while agents still need manual approvals. The instructions below stay for when we return to parallel work.
+
+Each parallel task is a separate branch in a separate `git worktree` (a separate folder) with its own Claude Code session, so sessions don't interfere. Each parallel session is launched with its own e2e test port, e.g. `E2E_PORT=4174 claude` (4173, 4174, 4175); its agents inherit it, so its tests never run against another worktree's server. Each worktree runs `npm ci` first (`node_modules` is per folder). Each session ends with a PR whose description follows the report template: what was done, which tests, what didn't work, which new rules are proposed. The project owner reads the reports and merges.
 
 ## 11. Phases
 
@@ -142,8 +146,8 @@ Each task is a separate branch in a separate `git worktree` (a separate folder) 
 | ----- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | 0     | Skeleton: Vite/React, header, menu, theme, routing, empty pages; agents, `CLAUDE.md`, hooks, CI, deploy; first deploy online | Claude in chat (foundation)                         |
 | 1     | Forms (Form Layouts, Datepicker)                                                                                             | Owner + agents (first practice, one task at a time) |
-| 2     | Overlays (5 pages)                                                                                                           | in parallel, 2–3 sessions                           |
-| 3     | Extra (Calendar, Drag & Drop, File Download)                                                                                 | in parallel                                         |
+| 2     | Overlays (5 pages)                                                                                                           | one session at a time for now (section 10)          |
+| 3     | Extra (Calendar, Drag & Drop, File Download)                                                                                 | one session at a time for now (section 10)          |
 | 4     | Tables                                                                                                                       |                                                     |
 | 5     | Charts + Dashboard                                                                                                           |                                                     |
 | 6     | Auth                                                                                                                         |                                                     |
