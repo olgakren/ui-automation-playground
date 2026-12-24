@@ -37,8 +37,9 @@ test.describe('app shell', () => {
         if ((await groupButton.getAttribute('aria-expanded')) !== 'true') await groupButton.click()
       }
       const link = nav.getByRole('link', { name: item.title, exact: true })
-      // While the group expands, its links are clipped and can move between mousedown and mouseup,
-      // which loses the click. Wait until the link is fully shown (ratio counts clipping by parents).
+      // While the group expands, its links are clipped. Playwright's click() scrolls the clipped
+      // container to reach the link, so the link can move between mousedown and mouseup and the
+      // click is lost. Wait until it is fully shown (ratio counts clipping by parents).
       await expect(link).toBeInViewport({ ratio: 1 })
       await link.click()
 
