@@ -66,6 +66,11 @@ async function open(page: Page) {
 }
 
 async function openPaused(page: Page) {
+  // Kept from before the clock is installed: pressTogether needs time that really passes.
+  await page.addInitScript(() => {
+    const { performance } = globalThis
+    Object.assign(globalThis, { realNow: performance.now.bind(performance) })
+  })
   await page.clock.install({ time: T })
   await page.goto('extra/drag-drop')
   await page.clock.pauseAt(T + 60_000)
@@ -85,11 +90,24 @@ async function pickUp(page: Page, task: string, from: Column = 'To do', key = 'S
   await page.clock.runFor(SETTLE)
 }
 
-// One press. Waiting for the text matters: a drop key pressed before it can land on the
-// previous column.
+// One press, and its announcement. Keys that follow each other without this wait have their own
+// tests, see pressTogether.
 async function pressArrow(page: Page, task: string, to: Column) {
   await page.keyboard.press(to === 'Done' ? 'ArrowRight' : 'ArrowLeft')
   await expect(status(page)).toHaveText(isOver(task, to))
+}
+
+// Sends the keys back to back, without waiting for the page to answer one before the next is
+// sent. The page is kept busy meanwhile, so the keys queue up and reach it with nothing in
+// between; otherwise it sometimes has time to catch up, and a page that acts on the column from
+// before the arrow passes.
+async function pressTogether(page: Page, ...keys: string[]) {
+  const busy = page.evaluate(() => {
+    const { realNow } = globalThis as unknown as { realNow: () => number }
+    const end = realNow() + 200
+    while (realNow() < end);
+  })
+  await Promise.all([busy, ...keys.map((key) => page.keyboard.press(key))])
 }
 
 // Presses a key that ends the drag. The runFor lets dnd-kit give focus back.
@@ -434,16 +452,48 @@ test.describe('Dragging with the keyboard', () => {
     await expect(handle(page, PLANTS)).toBeFocused()
   })
 
-  for (const { key, text, end } of [
-    { key: 'Space', text: movedTo(PLANTS, 'Done'), end: 'a drop' },
-    { key: 'Escape', text: cancelled(PLANTS, 'To do'), end: 'a cancel' },
-  ]) {
+  for (const key of ['Space', 'Enter', 'Tab']) {
+    test(`${key} right after ArrowRight drops into Done`, async ({ page }) => {
+      await pickUp(page, PLANTS)
+      await pressTogether(page, 'ArrowRight', key)
+      await expect(status(page)).toHaveText(movedTo(PLANTS, 'Done'))
+      await page.clock.runFor(SETTLE)
+      await expectLists(page, [BALCONY, TABLE], [STAMPS, PLANTS])
+      await expect(handle(page, PLANTS)).toBeFocused()
+    })
+  }
+
+  test('ArrowLeft right after ArrowRight brings the task back', async ({ page }) => {
+    // One press after the other, not pressTogether: a page that ignores the quick ArrowLeft does so
+    // while it is still updating after ArrowRight. Queued keys arrive before that and hide it.
+    // Whether the key lands in that moment varies, so there are three drags; each must be right.
+    for (let drag = 1; drag <= 3; drag++) {
+      await pickUp(page, PLANTS)
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowLeft')
+      await page.clock.runFor(SETTLE)
+      // If the quick ArrowLeft were ignored, this drop would move the task to "Done".
+      await endDrag(page, 'Space', staysIn(PLANTS, 'To do'))
+      await expectLists(page, TODO, DONE)
+      await expect(handle(page, PLANTS)).toBeFocused()
+    }
+  })
+
+  const stays = staysIn(PLANTS, 'To do')
+  for (const { end, over, key, text } of [
+    { end: 'a drop', over: ['Done'], key: 'Space', text: movedTo(PLANTS, 'Done') },
+    { end: 'a cancel', over: ['Done'], key: 'Escape', text: cancelled(PLANTS, 'To do') },
+    { end: 'a drop directly after the pick-up', over: [], key: 'Space', text: stays },
+    { end: 'a drop back on its own column', over: ['Done', 'To do'], key: 'Space', text: stays },
+  ] satisfies { end: string; over: Column[]; key: string; text: string }[]) {
     test(`the other controls are disabled until ${end}`, async ({ page }) => {
       await expectControlsDisabled(page, false)
       await pickUp(page, PLANTS)
       await expectControlsDisabled(page, true)
-      await pressArrow(page, PLANTS, 'Done')
-      await expectControlsDisabled(page, true)
+      for (const name of over) {
+        await pressArrow(page, PLANTS, name)
+        await expectControlsDisabled(page, true)
+      }
       await endDrag(page, key, text)
       await expectControlsDisabled(page, false)
     })
@@ -685,6 +735,21 @@ test.describe('Deleting a task', () => {
     await expectNoError(page)
   })
 
+  test('a task added after a delete moves on its own', async ({ page }) => {
+    // Guards against a new task that shares its internal id with an existing one.
+    const added = 'Call the plumber'
+    await openPaused(page)
+    await deleteButton(page, TABLE).click()
+    await expectLists(page, [PLANTS, BALCONY], DONE)
+    await field(page).fill(added)
+    await field(page).press('Enter')
+    await expectLists(page, [PLANTS, BALCONY, added], DONE)
+    await pickUp(page, added)
+    await pressArrow(page, added, 'Done')
+    await endDrag(page, 'Space', movedTo(added, 'Done'))
+    await expectLists(page, [PLANTS, BALCONY], [STAMPS, added])
+  })
+
   test('a moved task still counts as a duplicate', async ({ page }) => {
     await openPaused(page)
     await pickUp(page, PLANTS)
@@ -748,6 +813,18 @@ test.describe('Column layout', () => {
         expect(overflow).toBe(0)
       })
     }
+
+    // Only here: side by side, the neighbour stretches an empty column.
+    test('an empty "Done" keeps its height and takes a drop', async ({ page }) => {
+      await openPaused(page)
+      await deleteButton(page, STAMPS).click()
+      await expectLists(page, TODO, [])
+      expect((await boxOf(column(page, 'Done'))).height).toBeGreaterThanOrEqual(200)
+      await pickUp(page, PLANTS)
+      await pressArrow(page, PLANTS, 'Done')
+      await endDrag(page, 'Space', movedTo(PLANTS, 'Done'))
+      await expectLists(page, [BALCONY, TABLE], [PLANTS])
+    })
 
     test('ArrowRight still means "Done" and ArrowLeft "To do"', async ({ page }) => {
       await openPaused(page)
