@@ -37,10 +37,11 @@ async function open(page: Page, label: string) {
   await expect(calendar(page, label)).toBeVisible()
 }
 
-// Most tests run on the real clock. The checks that a calendar stays open or that Escape does
-// nothing run on a paused one (rule 8, "Timed checks" in test-writer.md): on the real clock, a
-// calendar that is already closing still counts as visible. They call loadWithPausedClock first
-// and use openPaused instead of open.
+// Most tests run on the real clock. The checks that a calendar stays open, that Escape does
+// nothing or that a key is no hidden shortcut run on a paused one (rule 8, "Timed checks" in
+// test-writer.md): on the real clock, a calendar that is already closing still counts as visible,
+// and a month or focus change that is still to come goes unnoticed. They call loadWithPausedClock
+// first; those that need the calendar fully open then use openPaused instead of open.
 const T = new Date('2026-12-22T10:00:00').getTime()
 // The page shows no delay or duration, so each step advances the rule 8 minimum.
 const TRANSITION_WAIT = 1000
@@ -268,6 +269,43 @@ test.describe('page', () => {
 
       await page.keyboard.press('Escape')
       await expectStaysOpen(page, label)
+    })
+  }
+
+  // The page mentions no keyboard shortcuts, so an open calendar must have no hidden ones: "y"
+  // must not open the month list, and Control+ArrowUp/Down must not change the year or lose focus
+  // (ArrowDown is tested). One test per key, so that one shortcut can't hide the other.
+  async function openAndFocus12March(page: Page, label: string) {
+    await loadWithPausedClock(page)
+    await openPaused(page, label)
+    await day(page, label, '12 March 2026').focus()
+    await page.clock.runFor(TRANSITION_WAIT)
+    await expect(day(page, label, '12 March 2026')).toBeFocused()
+  }
+
+  for (const label of Object.keys(sectionOf)) {
+    test(`${label}: pressing "y" in the open calendar does nothing`, async ({ page }) => {
+      await openAndFocus12March(page, label)
+
+      await page.keyboard.press('y')
+      await page.clock.runFor(TRANSITION_WAIT)
+      await expect(calendar(page, label).getByRole('button', { name: 'Choose month' })).toHaveText(
+        'March 2026',
+      )
+      await expect(day(page, label, '12 March 2026')).toBeFocused()
+    })
+
+    test(`${label}: Control+ArrowDown moves focus one week down, like ArrowDown alone`, async ({
+      page,
+    }) => {
+      await openAndFocus12March(page, label)
+
+      await page.keyboard.press('Control+ArrowDown')
+      await page.clock.runFor(TRANSITION_WAIT)
+      await expect(day(page, label, '19 March 2026')).toBeFocused()
+      await expect(calendar(page, label).getByRole('button', { name: 'Choose month' })).toHaveText(
+        'March 2026',
+      )
     })
   }
 
