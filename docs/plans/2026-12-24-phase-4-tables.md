@@ -88,10 +88,10 @@ Verified: it installs five packages (`react-table`, `table-core`, `react-store`,
 | First name | empty: "Enter a first name"; over 40: "Use 40 characters or fewer"                                                     |
 | Last name  | empty: "Enter a last name"; over 40: "Use 40 characters or fewer"                                                      |
 | Username   | empty: "Enter a username"                                                                                              |
-|            | not `[A-Za-z0-9._-]{3,20}`: "Use 3 to 20 letters, digits, dots, hyphens or underscores"                                |
+|            | not `^[A-Za-z0-9._-]{3,20}$`: "Use 3 to 20 letters, digits, dots, hyphens or underscores"                              |
 |            | used by another person, ignoring case: "This username is already taken"                                                |
 | E-mail     | empty: "Enter an e-mail address"; over 60: "Use 60 characters or fewer"                                                |
-|            | not `[^\s@]+@[^\s@.]+(\.[^\s@.]+)+`: "Enter an e-mail address like name@example.com"                                   |
+|            | not `^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$`: "Enter an e-mail address like name@example.com"                                 |
 | Age        | not a whole number from 18 to 99, written without sign or leading zero, or empty: "Enter a whole number from 18 to 99" |
 
 **Deleting:** native `window.confirm("Delete Ann Lee, ID 2?")`. Accepted: the row goes; filters, sorting and page stay. If the page is now empty, the last page that has rows is shown.
