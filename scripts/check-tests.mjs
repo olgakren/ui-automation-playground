@@ -14,6 +14,13 @@ const rules = [
     pattern: /waitForTimeout\s*\(/,
     message: 'no fixed waits — use web-first assertions (expect(...).toBeVisible() etc.)',
   },
+  {
+    // Skips comment-only lines and Playwright's time limit: test., testInfo. and test.info().setTimeout.
+    id: 'Rule 8',
+    pattern:
+      /^(?!\s*(?:\/\/|\/?\*)).*(?:(?<!\b(?:test|testInfo|test\.info\(\))\.)\bsetTimeout\s*\(|['"](?:node:)?timers\/promises['"])/,
+    message: 'no hand-made waits — use web-first assertions, or page.clock.runFor for timed checks',
+  },
 ]
 
 const files = (dir) =>
