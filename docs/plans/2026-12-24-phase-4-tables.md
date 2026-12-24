@@ -319,17 +319,17 @@ Smart Table goes first: it proves the library in the real build, and Tree Grid r
 
 Rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go in each PR's "Proposed new rules", and one rules task after the phase applies them.
 
-## Decisions
+## Decisions (owner, 2026-12-24)
 
-The owner's proposals of 2026-12-24 are all kept; no prototype showed one to be wrong. Open points, written into the tasks as recommended, for the owner to confirm:
+The owner's proposals for both pages are all kept; no prototype showed one to be wrong. Confirmed on top of them:
 
-1. **Usernames must be unique, ignoring case; e-mail addresses need not be.** Recommended: it gives testers one check that depends on other rows. Alternative: no uniqueness.
-2. **An edited row that leaves the view:** the page stays, focus goes to the row now in its place, and the status says where the row went. Recommended: it follows from "saving keeps the page". Alternative: go to the row's new page, which isn't possible when it no longer matches.
-3. **Tree Grid focuses rows, not cells.** The APG pattern also moves focus into cells: there, Right on an expanded row goes to its first cell. Here it does nothing. Recommended: the only control in a row is its button, which Tab reaches. Cost: narrower than the full pattern, so the code comment must say so.
-4. **Left on a file or a collapsed folder does nothing**, as in the APG treegrid. Recommended. Alternative: go to the parent folder, as in the APG tree view; handier, but a different pattern.
-5. **Changing the search text resets what the user expanded or collapsed during the search.** Recommended: a new match is then never hidden. Alternative: keep it, and a match can be hidden in a folder collapsed earlier.
-6. **"—" sorts last in both directions** (folders by size, files by items). Recommended: blanks never push values away. Alternative: exact reverse order.
-7. **Smart Table slices its pages itself** instead of using the library's pagination. Recommended: fewer moving parts, see "Build notes". Filtering and sorting still come from the library.
+1. **Usernames** must be unique, ignoring case; e-mail addresses need not be → Task 1.
+2. **An edited row that leaves the view:** the page stays, focus goes to the row now in its place, and the status says where the row went → Task 1.
+3. **Tree Grid focuses rows, not cells:** the only control in a row is its button, which Tab reaches. Narrower than the full APG pattern, so the code comment must say so → Task 2.
+4. **Left on a file or a collapsed folder** does nothing, as in the APG treegrid; going to the parent folder belongs to the APG tree view → Task 2.
+5. **Changing the search text** resets what the user expanded or collapsed during the search, so a new match is never hidden → Task 2.
+6. **"—" sorts last in both directions** (folders by size, files by items) → Task 2.
+7. **Smart Table slices its pages itself** instead of using the library's pagination; filtering and sorting still come from the library → Task 1.
 
 ## Done when
 
