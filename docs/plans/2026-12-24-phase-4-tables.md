@@ -23,7 +23,7 @@
 - Every enabled control is reachable by keyboard (rule 16). Sample data invented, e-mail addresses at `example.com` (rule 12). UI text in English (rule 6).
 - **TanStack Table v9 is a new API.** `useTable`, `tableFeatures`, `create…RowModel` and `sortFn_…` / `filterFn_…` replace the v8 names. Don't write it from memory: read `node_modules/@tanstack/react-table/skills/` and `node_modules/@tanstack/table-core/skills/`. Don't run the `intent` commands they mention.
 - **Clock (rule 8).** Nothing on either page is timed: no debounce, no delay, no transition that shows, hides or moves anything. So no test needs the paused clock or the real-timers exception. One test per page uses the paused clock on purpose, to prove that there is no debounce.
-- **"Changed nothing" checks** compare the whole visible state (all rows in order, plus the status text), not one row.
+- **"Changed nothing" checks** compare the whole visible state (all rows in order, plus the status text), not one row. After a cancelled edit or add, the status holds only its second part: opening the row has removed the first.
 - Pages also run in Node during the build: no `window`, `document` or `location` at module level.
 - Each page has one `role="status"` element: a visible line, always in the DOM. Tests assert its full text.
 - State is React state and resets on leaving the page.
@@ -57,7 +57,7 @@ Verified: it installs five packages (`react-table`, `table-core`, `react-store`,
 
 ### Task 1: Smart Table (`tables/smart-table`) (needs P1 merged)
 
-**Data:** 25 people, IDs 1–25 in this order. Username is `first.last` in lower case, e-mail `<username>@example.com`; ID 21 is `ann.lee2`.
+**Data:** 25 people, IDs 1–25 in this order. Username is `first.last` in lower case, e-mail `<username>@example.com`; ID 21 is `ann.lee2`, and ID 18 is `snow.alice`, so that sorting by username differs from sorting by first name.
 
 > 1 Mia Hart 34 · 2 Ann Lee 28 · 3 Oscar Brook 45 · 4 Lena Fields 28 · 5 Hugo Marsh 61 · 6 Nora Stone 39 · 7 Felix Wood 22 · 8 Iris Vale 53 · 9 Theo Banks 47 · 10 Clara Moss 31 · 11 Joel Reed 19 · 12 Eva Frost 66 · 13 Liam Glen 42 · 14 Ruby Lane 25 · 15 Max Pond 58 · 16 Sofia Dale 37 · 17 Otto Hill 73 · 18 Alice Snow 30 · 19 Ben Rivers 49 · 20 Zoe Ash 21 · 21 Ann Lee 52 · 22 Paul Meadow 34 · 23 Ida North 99 · 24 Leo Bright 18 · 25 Vera Field 64
 
@@ -71,11 +71,11 @@ Verified: it installs five packages (`react-table`, `table-core`, `react-store`,
 
 **Filtering:** applied on every keystroke; the value is trimmed and all filters must match. Text columns: "contains", ignoring case. ID and age: the whole text of the number, so "2" finds only ID 2, and "02" finds nothing. Any edit of a filter goes to page 1. No matches: one row "No matching rows".
 
-**Sorting:** one column at a time, ascending → descending → none, the same for text and numbers; another column starts at ascending. Text ignores case, numbers compare as numbers, ties keep the data order in both directions. Each click goes to page 1.
+**Sorting:** one column at a time, ascending → descending → none, the same for text and numbers; another column starts at ascending. Text is lower-cased and compared by character code, not by locale (`sortFn_text`), numbers compare as numbers, ties keep the data order in both directions. Each click goes to page 1.
 
 **Adding and editing:**
 
-- The row turns into inputs named "First name", "Last name", "Username", "E-mail", "Age", and buttons "Save" and "Cancel"; the ID stays text. A new row opens at the top of the table body, on whatever page is shown, with "New" as its ID.
+- The row turns into inputs named "First name", "Last name", "Username", "E-mail", "Age", and buttons "Save" and "Cancel"; the ID stays text. A new row opens at the top of the table body, on whatever page is shown, with "New" as its ID. If nothing matches the filters, "No matching rows" stays below it.
 - Meanwhile all filters, header buttons, page buttons, "Add person" and the other rows' buttons are natively disabled.
 - Enter in an input or "Save" saves. Escape anywhere in the row, or "Cancel", cancels and changes nothing.
 - A new person goes to the top of the data and gets the next ID (26 first). An ID is taken only on a successful save and is never used again, even after a delete. Saving a new person clears all filters and the sorting and shows page 1.
@@ -91,7 +91,7 @@ Verified: it installs five packages (`react-table`, `table-core`, `react-store`,
 |            | not `[A-Za-z0-9._-]{3,20}`: "Use 3 to 20 letters, digits, dots, hyphens or underscores"                                |
 |            | used by another person, ignoring case: "This username is already taken"                                                |
 | E-mail     | empty: "Enter an e-mail address"; over 60: "Use 60 characters or fewer"                                                |
-|            | not `name@host.tld` without spaces: "Enter an e-mail address like name@example.com"                                    |
+|            | not `[^\s@]+@[^\s@.]+(\.[^\s@.]+)+`: "Enter an e-mail address like name@example.com"                                   |
 | Age        | not a whole number from 18 to 99, written without sign or leading zero, or empty: "Enter a whole number from 18 to 99" |
 
 **Deleting:** native `window.confirm("Delete Ann Lee, ID 2?")`. Accepted: the row goes; filters, sorting and page stay. If the page is now empty, the last page that has rows is shown.
@@ -138,8 +138,9 @@ Second part: `Rows 11–20 of 25.` (en dash), `Row 21 of 21.` for a single row, 
 **PLAYGROUND-CHALLENGEs:**
 
 - Delete asks in a native `window.confirm`: trains `page.on('dialog')`. Playwright dismisses dialogs by default, so without a handler the delete silently doesn't happen. Page design: many real sites still use it, and Dialog covers the custom kind.
-- Two people are called Ann Lee, and "Edit Ann Lee, ID 2" is inside "Edit Ann Lee, ID 21": trains `exact: true` and telling rows apart by ID. Page design.
-- "First name" is inside "Filter by first name", so a non-exact label finds two inputs during an edit: trains `exact: true` or scoping to the row. Page design.
+- Two people are called Ann Lee, and "Edit Ann Lee, ID 2" is inside "Edit Ann Lee, ID 21": trains `exact: true` and telling rows apart by ID. Page design: people do share names, and only the ID is unique.
+- "First name" is inside "Filter by first name", so a non-exact label finds two inputs during an edit: trains `exact: true` or scoping to the row. Page design: a filter's label has to name its column.
+- Short header names are inside other buttons' names: "ID" in every "Edit …, ID 2", "Age" in "Page 1" and "Next page". Trains `exact: true` or scoping to the column header. Page design: the header button is named like its column.
 - During an edit everything else is disabled: trains `toBeDisabled` and finishing one step before the next; `click()` on a disabled button waits until its timeout. Page design: only one row is edited at a time.
 
 **Verified:**
@@ -159,35 +160,37 @@ Second part: `Rows 11–20 of 25.` (en dash), `Row 21 of 21.` for a single row, 
 - `shows the first page` — rows 1–10, all six cells of ID 2, "Rows 1–10 of 25."; the "Age" button is inside the "Age" column header; all six `aria-sort` are `none`.
 - `pages` — Next, Next, "Page 1", "Page 2", Previous: rows, status and `aria-current` each time; Previous disabled on page 1, Next on page 3.
 - `focus after a page change` — stays on "Next page" on page 2; on page 3 it is on "Page 3"; Previous back to page 1 → "Page 1"; the same by keyboard.
-- `filters each column` — "ANN" in first name → 2, 21; one case for each other text column, in a different case; ID "2" → only 2; age "34" → 1, 22; age "3" and ID "02" → no rows.
+- `filters each column` — "ANN" in first name → 2, 21; "HA" in last name → 1; "ANN.LEE" in username → 2, 21, and "EXAMPLE" there → no rows; "LEE@" in e-mail → only 2; ID "2" → only 2; age "34" → 1, 22; age "3" and ID "02" → no rows.
 - `filters combine and ignore outer spaces` — age 34 plus last name "ha" → 1; " ann " → 2, 21. Clearing them brings all rows back.
 - `a filter goes to page 1` — from page 3, first name "ann" → 2, 21 and "Page 1" current. Then clear it: rows 1–10.
 - `no matches` — the row "No matching rows", the status, only "Page 1", both arrow buttons disabled.
 - `filters without a delay` — paused clock, no `runFor`: type, then the rows. A debounced page never gets there.
 - `sorts in three steps` — for Age, ID and First name. Age: first page `24,11,20,7,14,2,4,18,10,1`, then `23,17,12,25,5,15,8,21,19,9`, then 1–10; `aria-sort` of all six headers and the status each time; focus stays on the header button. 2 comes before 4, a tie, in the ascending list; with the filter "28" also in the descending one.
-- `sorts the other text columns` — last name, username and e-mail, ascending: first page.
+- `sorts the other text columns` — ascending, first page: last name `20,9,24,3,16,25,4,12,13,1`; username `2,21,19,10,12,7,5,23,8,11`; e-mail `21,2,19,10,12,7,5,23,8,11` (21 first, because "2" sorts before "@"). First name starts with 18 instead.
+- `the status forgets the sort` — sort by age, "Next page": "Rows 11–20 of 25."; sort again, then last name filter "e": "Rows 1–10 of 12." In both cases no "Sorted by" is left, and `aria-sort` still shows the sort.
 - `sorting goes to page 1`; `only one column is sorted` — with a plain click and with Shift+click: the first header is `none` again.
 - `sorting applies to filtered rows on all pages` — sort by age from page 2: the first page holds the lowest ages of all 25.
 - `edits a row` — by "Save", by Enter in the first input and by Enter in the last; spaces trimmed; all cells, the button names and the status changed; other rows unchanged; focus on the row's "Edit".
 - `starts an edit with the row's values` — every input's value; no input for the ID; focus on "First name".
 - `disables everything else` — while editing and while adding: each filter, header button, page button, "Add person" and every other row's buttons are disabled; after Cancel all are enabled again (the arrow buttons as before).
 - `cancel changes nothing` — change every input, then Escape, Escape on "Save", "Cancel", Enter on "Cancel": rows and all cells as before; the next "Edit" shows the saved values, not the cancelled ones.
-- `rejects invalid values` — each against its exact error, focus on the first invalid input, and still in edit mode. Names: empty, spaces, 41 characters. Username: empty, "ab", 21 characters, "a b", "é12", "ANN.LEE2" on ID 2. E-mail: empty, "a", "a@b", "a@b.", "a@.c", "a@b..c", "a b@c.de", 61 characters. Age: empty, 17, 100, 30.5, 030, 1e1, -20, "abc". Then Cancel: nothing was saved.
-- `shows all errors at once, and each goes away on its own` — empty all five: five errors; edit one: four are left.
+- `rejects invalid values` — each against its exact error, focus on the first invalid input, and still in edit mode. Names: empty, spaces, 41 characters. Username: empty, "ab", 21 characters, "a b", "é12", "ANN.LEE2" on ID 2. E-mail: empty, "a", "a@b", "a@b.", "a@.c", "a@b..c", "a b@c.de", "a@b@c.de", 61 characters. Age: empty, 17, 100, 30.5, 030, 1e1, -20, "abc". Then Cancel: nothing was saved.
+- `shows all errors at once, and each goes away on its own` — while editing, empty all five: five errors; edit one: four are left.
+- `validates a new person too` — "Add person", Save at once: five errors, focus on "First name". Fill in valid values, but the username "ANN.LEE": only "This username is already taken", focus on "Username", still open. Cancel: rows 1–10 of 25.
 - `accepts the limits` — names of 1 and 40 characters; usernames of 3 and 20, "A-b_c.1"; e-mail of 60; ages 18, 99 and " 30 ". Each is saved and shown.
 - `keeps its own username` — saving ID 2 unchanged, and with "ANN.LEE", gives no "already taken".
 - `an edit that moves the row to another page` — sort by first name, rename ID 18 "Alice" to "Zed": first page `2,21,19,10,12,7,5,23,8,11`, the status with "It is now on page 3.", focus on "Edit Ann Lee, ID 2"; ID 18 is on page 3.
-- `an edit that moves the row within the page` — it is in its new place and its "Edit" has focus.
+- `an edit keeps page 2 and moves the row within it` — sort by age, page 2 (`22,16,6,13,3,9,19,21,8,15`), set ID 13's age to 50: `22,16,6,3,9,19,13,21,8,15`, "Page 2" current, Age still `ascending`, "Saved Liam Glen, ID 13. Rows 11–20 of 25.", focus on "Edit Liam Glen, ID 13". A page that goes to page 1 on every data change fails here.
 - `an edit that no longer matches` — last name filter "lee": rename ID 2, then ID 21. Status and focus: first "Edit Ann Lee, ID 21", then "Add person". Clear the filter: both have the new name.
-- `adds a person` — with a filter, a sort and page 2 active: the draft row is first and the page's rows are still below it; Enter saves: rows `26,1,…,9`, all filters empty, all `aria-sort` `none`, "Page 1", status, focus. Again with a filter that matches nothing.
-- `cancelling a new row` — by Escape and by "Cancel": filters, sorting, page and rows as before; focus on "Add person"; the next saved person still gets ID 26.
+- `adds a person` — with a filter, a sort and page 2 active: the draft row is first and the page's rows are still below it; Enter saves: rows `26,1,…,9`, all filters empty, all `aria-sort` `none`, "Page 1", status, focus. Again with a filter that matches nothing: "No matching rows" stands below the draft row.
+- `cancelling a new row` — by Escape and by "Cancel", with a sort active: filters, sorting, page and rows as before, the status only "Rows …"; focus on "Add person"; the next saved person still gets ID 26.
 - `an ID is never used again` — add 26, delete it, add → 27. A page that uses "highest + 1" gives 26.
 - `deletes a row` — accept: dialog type `confirm` and its exact text; rows, "of 24", status; focus on "Delete" of the next row, now at the same place. With a filter and a sort: both stay.
 - `a declined delete changes nothing` — with a handler that records the type and text, then dismisses: one dialog, rows and status unchanged, focus on the same "Delete"; by mouse and by keyboard.
 - `focus after deleting` — the last row of page 1 → the row that moves up into its place; the last row of all → the one before it; the only match of a filter → "Add person", "No matching rows."
 - `deleting the only row of the last page` — delete IDs 22–25, then 21: rows 11–20, "Page 2" current, no "Page 3", focus on "Delete Zoe Ash, ID 20".
-- `narrow screen` — 390 px: the document is not wider than the window; "Delete Mia Hart, ID 1" is not in the viewport; with the pointer on the table, `page.mouse.wheel(700, 0)` brings it in (`toBeInViewport`). `scrollIntoViewIfNeeded` would also work in a container the user can't scroll. Then edit and save ID 1.
-- `resets after leaving the page` — filter, sort, delete one, add one; go to Tree Grid through the sidebar, wait for its `h1`, and back: rows 1–10, empty filters, "of 25"; a new person gets ID 26 again.
+- `narrow screen` — 390 px: the document is not wider than the window; "Delete Mia Hart, ID 1" is not in the viewport; with the pointer on the table, `page.mouse.wheel(700, 0)` brings it in (`toBeInViewport`), and `scrollY` is still 0 ("Resting pointer" in `test-writer.md`). `scrollIntoViewIfNeeded` would also work in a container the user can't scroll. Then edit and save ID 1.
+- `resets after leaving the page` — in this order, because adding clears filters and sorting: add a person (26), delete ID 1, e-mail filter "a", sort by age, page 2. Assert this state ("Rows 11–20 of 25.", the filter's value, Age `ascending`, "Page 2"). Go to Tree Grid through the sidebar, wait for its `h1`, and back: rows 1–10, so with ID 1 and without 26, empty filters, all `aria-sort` `none`, "Page 1"; a new person gets ID 26 again.
 
 ### Task 2: Tree Grid (`tables/tree-grid`) (needs P1 merged)
 
@@ -257,7 +260,7 @@ In "Pictures", Garden.jpg comes before Holidays.
 - Rows in a collapsed folder are not in the DOM: trains expanding first and checking absence with `toHaveCount(0)`. Page design: usual for large trees.
 - Structure is only in `aria-level` and `aria-expanded`, not in nested elements: trains `getByRole('row', { level, expanded })`. Page design: this is how a treegrid is built.
 - Cells are "gridcell", not "cell": trains reading the accessibility tree. Page design: it follows from the role.
-- A folder's Name cell and row are named with the button too ("Expand Pictures Pictures"), and that changes on expanding: trains re-locating after a state change and filtering by text. Page design.
+- A folder's Name cell and row are named with the button too ("Expand Pictures Pictures"), and that changes on expanding: trains re-locating after a state change and filtering by text. Page design: the button belongs in the Name cell, and its name has to say what it does now.
 - Only one row is in the Tab order: trains arrow-key navigation. Page design: the APG pattern.
 
 **Verified:**
@@ -299,11 +302,11 @@ In "Pictures", Garden.jpg comes before Holidays.
 - `sorts siblings in three steps` — with Documents and Reports open, full tree, `aria-sort` of all four headers and status each time:
   - Name ascending: Annual report.pdf, Documents (Drafts, Letters, Packing list.txt, Reports (Autumn, Budget, Spring)), Music, Notes.txt, Pictures; descending: the reverse at every level; then the data order.
   - Size ascending: Notes.txt, Annual report.pdf, Pictures, Documents (Packing list.txt, Reports (Budget, Autumn, Spring), Drafts, Letters), Music; descending: Annual report.pdf, Notes.txt, Pictures, Documents (Packing list.txt, Reports (Spring, Autumn, Budget), Drafts, Letters), Music. Sorted as text, "96 KB" would come after "2.4 MB".
-  - Items ascending: Music, Pictures, Documents (Drafts, Letters, Reports, Packing list.txt), Notes.txt, Annual report.pdf; descending: Documents (Reports, Letters, Drafts, Packing list.txt), Pictures, Music, then the same two files.
-  - Kind ascending: Pictures, Documents (Reports (Spring, Autumn, Budget), Drafts, Letters, Packing list.txt), Music, Annual report.pdf, Notes.txt.
+  - Items ascending: Music, Pictures, Documents (Drafts, Letters, Reports, Packing list.txt), Notes.txt, Annual report.pdf; descending: Documents (Reports, Letters, Drafts, Packing list.txt), Pictures, Music, then the same two files. Inside Reports both ways: Spring, Budget, Autumn.
+  - Kind ascending: Pictures, Documents (Reports (Spring, Autumn, Budget), Drafts, Letters, Packing list.txt), Music, Annual report.pdf, Notes.txt; descending: Notes.txt, Annual report.pdf, Pictures, Documents (Packing list.txt, Reports (Budget, Spring, Autumn), Drafts, Letters), Music.
 - `only one column is sorted` — also with Shift+click.
-- `sorting keeps the expansion, the current row and the search` — sort during "report": Annual report.pdf, Documents › Reports › Autumn, Budget, Spring. Clear the search: still sorted, expansion from before.
-- `narrow screen` — as Smart Table, with the "Items" header brought in by the wheel; expand a folder there.
+- `sorting keeps the expansion, the current row and the search` — with Documents and Reports open, search "report", click the row "Budget.xlsx", sort by name ascending: Annual report.pdf, Documents › Reports › Autumn, Budget, Spring; "Budget.xlsx" is the row with `tabindex="0"`; "Sorted by Name, ascending. 4 matching items." Change the search to "repor": only "4 matching items." Clear it: still sorted, expansion from before, "18 items in total.", and "Budget.xlsx" is still the current row.
+- `narrow screen` — as Smart Table, with the "Items" header brought in by the wheel and the same `scrollY` check; expand a folder there.
 - `resets after leaving the page` — expand, sort, search; leave through the sidebar, wait for the other `h1`, and back: the start state.
 
 ---
