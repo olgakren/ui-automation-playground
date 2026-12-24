@@ -6,14 +6,14 @@ Date: 2026-12-16 · Repository: github.com/olgakren/ui-automation-playground · 
 
 Two goals, equally important:
 
-1. **The site** — a public playground for practicing UI test automation (Playwright and others). The concept is similar to playground.bondaracademy.com: a set of pages, each one exercising a particular kind of UI element and check. Design, texts and naming are our own.
+1. **The site** — a public playground for practicing UI test automation (Playwright and others). The concept: a set of pages, each one exercising a particular kind of UI element and check. Design, texts and naming are our own.
 2. **Learning multi-agent development** — the site is built by a team of AI agents with defined roles, rules that grow from mistakes, and automated checks. The project owner acts as team lead: assigns tasks, reads reports, merges.
 
 ## 2. Goals / non-goals / anti-goals
 
 **Goals**
 
-- Cover every type of check available on the reference site (section 5).
+- Cover every type of check listed in section 5.
 - The site is deployed online automatically after every merge to `main`.
 - Every page has its own Playwright tests in this repository (the site tests itself).
 - An agent workflow that can run several tasks in parallel.
@@ -41,11 +41,11 @@ Two goals, equally important:
 
 ## 4. Approaches (A chosen)
 
-|          | Approach                                  | Pros                                                                               | Cons                                                    |
-| -------- | ----------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **A ✅** | React + TypeScript + ready-made libraries | TypeScript already familiar from Playwright; realistic, complex DOM; fast to build | Looks different from the reference                      |
-| B        | Angular + Nebular, as in the original     | Closest to the reference                                                           | Effectively a copy; Angular is heavier to start with    |
-| C        | Everything from scratch, no libraries     | Full control over the DOM                                                          | Datepicker, tables, charts from scratch — weeks of work |
+|          | Approach                                  | Pros                                                                               | Cons                                                              |
+| -------- | ----------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **A ✅** | React + TypeScript + ready-made libraries | TypeScript already familiar from Playwright; realistic, complex DOM; fast to build | Looks different from ngx-admin                                    |
+| B        | Angular + Nebular, as in ngx-admin        | Closest to ngx-admin                                                               | Effectively a copy of ngx-admin; Angular is heavier to start with |
+| C        | Everything from scratch, no libraries     | Full control over the DOM                                                          | Datepicker, tables, charts from scratch — weeks of work           |
 
 **A** chosen by the project owner on 2026-12-16.
 
