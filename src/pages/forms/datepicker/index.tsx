@@ -44,7 +44,8 @@ const CALENDAR_IN_CARD = { withinPortal: false, hideDetached: false }
 
 /**
  * Turns off Mantine's calendar shortcuts, which the page never mentions: "y" opened the month
- * list, and Ctrl/Cmd+Arrow changed the year and lost focus. Plain arrow keys still work.
+ * list, and Ctrl/Cmd+Up/Down changed the year (with Shift, the decade) and lost focus. Plain
+ * arrow keys still work.
  * Set through the theme because enableKeyboardNavigation={false} on DatePickerInput has no
  * effect: @mantine/dates 9.9.1 does not pass it on to Calendar, which reads theme defaults.
  */

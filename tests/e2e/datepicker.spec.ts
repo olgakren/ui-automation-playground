@@ -273,8 +273,8 @@ test.describe('page', () => {
   }
 
   // The page mentions no keyboard shortcuts, so an open calendar must have no hidden ones: "y"
-  // must not open the month list, and Control+Arrow must not change the year or lose focus. One
-  // test per key, so that one shortcut can't hide the other.
+  // must not open the month list, and Control+ArrowUp/Down must not change the year or lose focus
+  // (ArrowDown is tested). One test per key, so that one shortcut can't hide the other.
   async function openAndFocus12March(page: Page, label: string) {
     await loadWithPausedClock(page)
     await openPaused(page, label)
