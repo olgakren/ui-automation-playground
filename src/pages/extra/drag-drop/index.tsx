@@ -26,7 +26,8 @@ import {
 import { IconGripVertical, IconTrash } from '@tabler/icons-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
-import { createAnnouncements, SCREEN_READER_INSTRUCTIONS } from './announcements'
+import { createDragAnnouncer, SCREEN_READER_INSTRUCTIONS } from './announcements'
+import { columnUnderCard } from './columnUnderCard'
 import { columnCoordinateGetter } from './keyboardCoordinates'
 import {
   COLUMN_TITLES,
@@ -161,7 +162,7 @@ export default function DragDropPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isKeyboardDrag, setIsKeyboardDrag] = useState(false)
-  const [announcements] = useState(createAnnouncements)
+  const [{ announcements, setDropColumn }] = useState(createDragAnnouncer)
   const inputRef = useRef<HTMLInputElement>(null)
   const nextTaskNumber = useRef(INITIAL_TASKS.length + 1)
   /** Id of the element to focus once the changed lists are on the page. */
@@ -174,8 +175,6 @@ export default function DragDropPage() {
     // moment later: trains synchronizing before pressing it.
     // Not fixed: dnd-kit adds the listener in a setTimeout inside KeyboardSensor.attach, with no
     // option to change it, and replacing the sensor would mean owning a copy of library code.
-    // The same goes for the drop: dnd-kit notes the new column in an effect a few milliseconds
-    // after the arrow key, so a drop key pressed at once can still drop the task on the old column.
     //
     // Page design: Tab also drops the task (dnd-kit's default). Without it, Tab would move focus
     // away in the middle of a drag.
@@ -194,11 +193,13 @@ export default function DragDropPage() {
     setIsKeyboardDrag(activatorEvent instanceof KeyboardEvent)
   }
 
-  const handleDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
+  const handleDragEnd = ({ active, collisions, activatorEvent }: DragEndEvent) => {
     setIsKeyboardDrag(false)
-    if (!over) return
+    const column = columnUnderCard(collisions)
+    setDropColumn(column)
+    if (!column) return
     const taskId = String(active.id)
-    const moved = moveTask(tasks, taskId, over.id as ColumnId)
+    const moved = moveTask(tasks, taskId, column)
     if (moved === tasks) return
     // The card is removed from one list and created in the other, so focus would be lost.
     // dnd-kit restores it only after a keyboard drag.

@@ -12,12 +12,23 @@ function dragData(active: Active): TaskDragData {
   return active.data.current as TaskDragData
 }
 
-export function createAnnouncements(): Announcements {
+export type DragAnnouncer = {
+  announcements: Announcements
+  /**
+   * The page tells which column it dropped the task on, so the text always matches the move. Call
+   * it in DndContext's onDragEnd: dnd-kit runs that right before the onDragEnd announcement, which
+   * gets only `over`, and that can be out of date (see columnUnderCard).
+   */
+  setDropColumn: (column: ColumnId | null) => void
+}
+
+export function createDragAnnouncer(): DragAnnouncer {
   // Right after onDragStart dnd-kit calls onDragOver for the task's own column, and that text
   // would replace "Picked up" at once. So the own column stays silent until the task has left it.
   let hasLeftOwnColumn = false
+  let dropColumn: ColumnId | null = null
 
-  return {
+  const announcements: Announcements = {
     onDragStart({ active }) {
       hasLeftOwnColumn = false
       const task = dragData(active)
@@ -31,17 +42,24 @@ export function createAnnouncements(): Announcements {
         ? `"${task.name}" is over ${COLUMN_TITLES[over.id as ColumnId]}.`
         : `"${task.name}" is not over a column.`
     },
-    onDragEnd({ active, over }) {
+    onDragEnd({ active }) {
       const task = dragData(active)
       const ownColumn = COLUMN_TITLES[task.column]
-      if (!over) return `Dropped outside. "${task.name}" stays in ${ownColumn}.`
-      return over.id === task.column
+      if (!dropColumn) return `Dropped outside. "${task.name}" stays in ${ownColumn}.`
+      return dropColumn === task.column
         ? `"${task.name}" stays in ${ownColumn}.`
-        : `"${task.name}" was moved to ${COLUMN_TITLES[over.id as ColumnId]}.`
+        : `"${task.name}" was moved to ${COLUMN_TITLES[dropColumn]}.`
     },
     onDragCancel({ active }) {
       const task = dragData(active)
       return `Move cancelled. "${task.name}" stays in ${COLUMN_TITLES[task.column]}.`
+    },
+  }
+
+  return {
+    announcements,
+    setDropColumn: (column) => {
+      dropColumn = column
     },
   }
 }

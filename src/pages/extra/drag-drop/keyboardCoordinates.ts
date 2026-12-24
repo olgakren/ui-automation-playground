@@ -1,5 +1,6 @@
-import { getFirstCollision, KeyboardCode, type KeyboardCoordinateGetter } from '@dnd-kit/core'
+import { KeyboardCode, type KeyboardCoordinateGetter } from '@dnd-kit/core'
 
+import { columnUnderCard } from './columnUnderCard'
 import type { ColumnId } from './tasks'
 
 /** The same keys in both layouts: also when the columns are stacked on a narrow screen. */
@@ -31,9 +32,7 @@ export const columnCoordinateGetter: KeyboardCoordinateGetter = (
   const target = TARGET_COLUMN[event.code]
   const column = target && context.droppableRects.get(target)
   const card = context.collisionRect
-  // Read from the collisions: dnd-kit updates context.over a few milliseconds later, so a quick
-  // Right, Left would leave the card over "Done".
-  const isAlreadyThere = getFirstCollision(context.collisions, 'id') === target
+  const isAlreadyThere = columnUnderCard(context.collisions) === target
   if (!column || !card || isAlreadyThere) return currentCoordinates
 
   // Centred in the column, as close to the card's current height on the page as fits.
