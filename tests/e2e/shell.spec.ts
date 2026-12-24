@@ -36,7 +36,12 @@ test.describe('app shell', () => {
         const groupButton = nav.getByRole('button', { name: item.group, exact: true })
         if ((await groupButton.getAttribute('aria-expanded')) !== 'true') await groupButton.click()
       }
-      await nav.getByRole('link', { name: item.title, exact: true }).click()
+      const link = nav.getByRole('link', { name: item.title, exact: true })
+      // While the group expands, its links are clipped. Playwright's click() scrolls the clipped
+      // container to reach the link, so the link can move between mousedown and mouseup and the
+      // click is lost. Wait until it is fully shown (ratio counts clipping by parents).
+      await expect(link).toBeInViewport({ ratio: 1 })
+      await link.click()
 
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(item.title)
       await expect(page).toHaveURL(new RegExp(`/ui-automation-playground/${item.path}$`))
