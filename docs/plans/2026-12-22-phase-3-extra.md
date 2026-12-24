@@ -252,6 +252,6 @@ After R1, rules-keeper does not edit `CLAUDE.md` inside page branches: proposed 
 
 ## Done when
 
-- [ ] R1, P1 and three page PRs merged, CI green, the three pages live on the site.
-- [ ] No Extra page still renders "Coming soon".
-- [ ] Phase 3 is marked done in design doc section 11.
+- [x] R1, P1 and three page PRs merged, CI green, the three pages live on the site.
+- [x] No Extra page still renders "Coming soon".
+- [x] Phase 3 is marked done in design doc section 11.
