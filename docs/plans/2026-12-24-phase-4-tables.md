@@ -45,9 +45,9 @@
 
 **Files:** `package.json`, `package-lock.json`.
 
-- [ ] `npm install @tanstack/react-table@9.3.7`; saved as `^9.3.7`. Not `mantine-react-table`: it is for older Mantine.
-- [ ] Nothing else: no page imports it yet.
-- [ ] No testability change → no test-writer step. Verify: all four checks green, and the main bundle in `npm run build` output has the same size as before.
+- [x] `npm install @tanstack/react-table@9.3.7`; saved as `^9.3.7`. Not `mantine-react-table`: it is for older Mantine.
+- [x] Nothing else: no page imports it yet.
+- [x] No testability change → no test-writer step. Verify: all four checks green, and the main bundle in `npm run build` output has the same size as before.
 
 Verified: it installs five packages (`react-table`, `table-core`, `react-store`, `store`, `use-sync-external-store`), accepts React ≥ 18, and type-checks and builds with this project's React, TypeScript and Vite.
 
