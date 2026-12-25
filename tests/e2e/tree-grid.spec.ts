@@ -296,6 +296,22 @@ test.describe('Tree', () => {
     ])
   })
 
+  test('names are indented by level', async ({ page }) => {
+    await expand(page, ...FOLDERS)
+    await expectTree(page, ALL_OPEN)
+    const nameX = async (name: string) =>
+      (await boxOf(row(page, name).getByText(name, { exact: true }))).x
+    const start = await nameX('Pictures')
+    const indents = []
+    for (const name of ALL_OPEN.map(nameOf)) {
+      indents.push([name, Math.round((await nameX(name)) - start)])
+    }
+    // 24 px per level, the same for files and folders.
+    expect(indents).toEqual(
+      parseTree(ALL_OPEN).map(({ name, level }) => [name, 24 * (Number(level) - 1)]),
+    )
+  })
+
   test('expands and collapses with the button', async ({ page }) => {
     await folderButton(page, 'Expand Pictures').click()
     await expect(folderButton(page, 'Collapse Pictures')).toBeFocused()
@@ -645,6 +661,46 @@ test.describe('Keyboard', () => {
       await page.keyboard.press('Home')
       await expectInSight(names[0])
     })
+
+    for (const edge of ['header', 'bottom'] as const) {
+      const where = edge === 'header' ? 'under the header' : 'cut off at the bottom'
+      test(`Tab to a folder button that is ${where}`, async ({ page }) => {
+        await expand(page, ...FOLDERS)
+        await expectTree(page, ALL_OPEN)
+        const documents = row(page, 'Documents')
+        const button = folderButton(page, 'Collapse Documents')
+        const banner = await boxOf(page.getByRole('banner'))
+        const headerBottom = banner.y + banner.height
+        await documents.focus()
+
+        // Half of the row stays in sight, and half of its button, which is in the middle of it.
+        const { y, height } = await boxOf(documents)
+        const distance = Math.round(y + height / 2 - (edge === 'header' ? headerBottom : 400))
+        const start = await scrollY(page)
+        await page.evaluate(
+          (by) =>
+            (globalThis as unknown as { scrollBy: (x: number, y: number) => void }).scrollBy(0, by),
+          distance,
+        )
+        await expect.poll(() => scrollY(page)).toBe(start + distance)
+        await expect(documents).toBeFocused()
+
+        // The setup: the button really is covered or cut off, but not completely.
+        const before = await boxOf(button)
+        const line = edge === 'header' ? headerBottom : 400
+        expect(before.y).toBeLessThan(line)
+        expect(before.y + before.height).toBeGreaterThan(line)
+
+        await page.keyboard.press('Tab')
+        await expect(button).toBeFocused()
+        await expect(async () => {
+          const box = await boxOf(button)
+          expect(box.y, 'top of the button').toBeGreaterThanOrEqual(headerBottom)
+          expect(box.y + box.height, 'bottom of the button').toBeLessThanOrEqual(400)
+        }).toPass({ timeout: 5000 })
+        await expectTree(page, ALL_OPEN)
+      })
+    }
   })
 })
 
@@ -907,6 +963,20 @@ test.describe('Search', () => {
     }
   })
 
+  test('a matching folder keeps everything inside it', async ({ page }) => {
+    await search(page).fill('documents')
+    await expectView(page, ['+ Documents'], '1 matching item.')
+    await expand(page, 'Documents')
+    await expectView(
+      page,
+      ['- Documents', '  + Reports', '  · Drafts', '  + Letters', '  · Packing list.txt'],
+      '1 matching item.',
+    )
+    await expand(page, 'Reports', 'Letters')
+    // "Documents" and all that is in it.
+    await expectView(page, ALL_OPEN.slice(5, 14), '1 matching item.')
+  })
+
   test('a matching folder keeps its other children', async ({ page }) => {
     for (const text of ['report', 'REPORT']) {
       await search(page).fill(text)
@@ -985,6 +1055,19 @@ test.describe('Search', () => {
     await tabIntoRows(page)
     await expect(row(page, 'Reports')).toBeFocused()
     await expectCurrent(page, 'Reports')
+  })
+
+  test('the current row after a search, two levels up', async ({ page }) => {
+    await search(page).fill('report')
+    await expectView(page, REPORT, '4 matching items.')
+    await row(page, 'Spring report.pdf').click()
+    await expectCurrent(page, 'Spring report.pdf')
+    await search(page).fill('')
+    // "Reports" is not visible either, so its own parent is next.
+    await expectView(page, START_TREE)
+    await expectCurrent(page, 'Documents')
+    await tabIntoRows(page)
+    await expect(row(page, 'Documents')).toBeFocused()
   })
 
   test('no matches', async ({ page }) => {
