@@ -112,6 +112,8 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - Hide the tooltip after a toggle with `dispatchAction({ type: 'hideTip' })` on the instance.
 - `opts` (the renderer) must be a stable object, and the theme goes into `option`, not into the component's `theme`: a changed `theme` or `opts` destroys the chart and builds a new one.
 
+- Width: `autoResize={false}`, and a `ResizeObserver` of the page's own on the `role="img"` element. When the instance's width differs from the element's, it calls `resize({ width: 'auto', height: 'auto' })`; without the arguments the chart keeps its old width. The library's own resizing misses an early change, see "Verified".
+
 **PLAYGROUND-CHALLENGEs:**
 
 - The pie is a canvas: there are no elements to locate. Trains reading the accessible description, hovering at coordinates and comparing two screenshots. Page design: many real charts are canvases, and the other two charts cover SVG.
@@ -132,7 +134,8 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - Pie tooltips at 65°, 160° and 280° (from the top, clockwise) are Coffee, Tea and Juice; with Coffee off, 65° is Tea.
 - With the pointer resting on the line chart, a toggle by keyboard left the old tooltip with the hidden series' value. `hideTip` fixes it, but not at once: the tooltip was still there right after the key and gone 300 ms later. When the pointer leaves a chart, the tooltip goes between 99 and 199 ms later on the paused clock.
 - 390 px: the document is 390 px wide and the charts fit. With a radius of 70% the pie's labels "Coffee" and "Juice" disappeared; with the values above all three are shown. At 320 px they are cut to "C…" and "J…".
-- The charts follow the window width and the collapsed sidebar. The new size is applied by a timer that starts only after the browser reports the resize, so on a paused clock a test repeats `runFor` until the widths match.
+- The charts follow the window width and the collapsed sidebar. With the library's own resizing, a timer that starts only after the browser reports the resize applies the new size, so on a paused clock a test repeats `runFor` until the widths match. That also works with the page's own observer.
+- `echarts-for-react` ignores the first resize it is told about. When the window went from 1280 to 390 px right after the canvas appeared, the charts stayed 718 px wide in a 308 px container for good. The page's own observer fixed it in 4 of 4 runs; calling `resize` in `onChartReady` did not.
 - Colours: all pairs in both themes pass a colour-blindness and a 3:1 contrast check against the surface. Labels are `#c9c9c9` in the dark theme.
 - With 260 px window height, Tab and Shift+Tab never put a chart button under the header.
 - Long text: all text on the page is fixed. The longest visible ones, the chart titles and the button names, fit at 390 and 320 px; the descriptions are visually hidden and don't widen the page.
@@ -156,7 +159,8 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - `a failed load, and trying again` — abort: exact alert text, and the sidebar still opens another page. On the page again, click "Try again" with the request still failing: a second request is sent, the alert is back, focus on "Try again". Then hold the request and press Enter: no alert, `aria-disabled`; release: the charts, focus on the first `h2`.
 - `the chart file loads only here` — collect script requests on File Download, then open Charts through the sidebar: exactly one new script.
 - `follows the theme` — with "Tea" off, toggle the theme: the axis labels' `fill` and Coffee's colour change, "Tea" is still off, the pie's screenshot differs. Back again: the first label colour.
-- `follows the width` — window 390 px, then 1280 px, then a collapsed sidebar: each `svg` and `canvas` is as wide as its container (poll with `runFor(100)`), and the document is not wider than the window.
+- `follows the width` — window 390 px, then 900 px, then the sidebar collapsed at 900 px. At each step, first the container's width has changed, then each `svg` and `canvas` is as wide as its container (poll with `runFor(100)`) before the next step. At 390 px the document is not wider than the window (poll). Not at 1280 px: there the content has its full width with and without the sidebar.
+- `a resize right after loading` — without the clock: as soon as the canvas is there, window 390 px; the charts get the width of their container.
 - `resets after leaving the page` — switch items off, leave through the sidebar, wait for the other `h1`, and back: all pressed.
 
 **Faults** — each was built into the prototype, and a short version of the test named here failed on it, while all of them passed without it:
@@ -174,7 +178,8 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 | `double-click and held Enter toggle once` | no `repeat` check; no `detail` check (tried one by one)                                                                |
 | `a failed load, and trying again`         | the import promise is cached; focus is not moved (one by one)                                                          |
 | `follows the theme`                       | light colours in both themes                                                                                           |
-| `follows the width`                       | `autoResize` off                                                                                                       |
+| `follows the width`                       | the charts are never resized                                                                                           |
+| `a resize right after loading`            | the library's `autoResize` instead of the page's own observer                                                          |
 | `a toggle by keyboard hides the tooltip`  | no `hideTip`                                                                                                           |
 
 The other tests are not risky: a wrong page fails their plain assertions, and none of them is a "did nothing" check.
