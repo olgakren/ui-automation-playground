@@ -306,6 +306,7 @@ test.describe('Pages', () => {
       })
     }
   })
+
   test('resets after leaving the page', async ({ page }) => {
     const dialogs = answerDialogs(page, 'accept')
     const menu = page.getByRole('navigation', { name: 'Main menu' })
@@ -822,6 +823,7 @@ test.describe('Editing', () => {
     await pageButton(page, 'Page 3').click()
     await expectView(page, { ids: PAGE_3, people, status: 'Rows 21–25 of 25.', current: 3 })
   })
+
   test('an edit of the last row that no longer matches', async ({ page }) => {
     await filter(page, 'Filter by last name').fill('lee')
     await startEdit(page, byId(21))
@@ -1517,6 +1519,7 @@ test.describe('Double-click and held Enter', () => {
     await expectView(page, { ids: PAGE_1, status: `Saved Ann Lee, ID 2. ${START}` })
     await expect(editButton(page, ANN)).toBeFocused()
   })
+
   test('holding Enter on "Cancel" of a new row only cancels', async ({ page }) => {
     await startAdding(page)
     await cancelButton(page).focus()
