@@ -333,6 +333,6 @@ The owner's proposals for both pages are all kept; no prototype showed one to be
 
 ## Done when
 
-- [ ] P1 and two page PRs merged, CI green, both pages live on the site.
-- [ ] No Tables page still renders "Coming soon".
-- [ ] Phase 4 is marked done in design doc section 11.
+- [x] P1 and two page PRs merged, CI green, both pages live on the site.
+- [x] No Tables page still renders "Coming soon".
+- [x] Phase 4 is marked done in design doc section 11.
