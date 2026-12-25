@@ -1,0 +1,38 @@
+/* Long values wrap inside their own cell, also without spaces. */
+.table th,
+.table td {
+  overflow-wrap: anywhere;
+}
+
+/* Everything starts at the top of its row. So "Save" and "Cancel" are exactly where "Edit" and
+   "Delete" were, however tall the row is, and the second click of a double-click meets a button. */
+.table tbody td {
+  vertical-align: top;
+}
+
+/* Level with the text of the 30 px high inputs and buttons. */
+.text {
+  line-height: 20px;
+  padding-block: 5px;
+}
+
+.sortButton {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.sortButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* A mousedown on a disabled button moves focus to the body, and no event is sent, not even to the
+   document, so nothing could prevent it. Without pointer events the element behind the button gets
+   the mousedown, and useDoubleClickGuard can act on it. */
+.toolbar :disabled {
+  pointer-events: none;
+}
