@@ -12,7 +12,7 @@
 
 **Facts marked "Verified"** were seen on 2026-12-25 in Chromium, on prototypes of both pages in a throwaway copy of the project with the libraries installed. They are not checked in Firefox or Safari.
 
-**Status:** the owner has not confirmed the points under "Open decisions". The tasks below are written as if every recommendation were accepted. Start Charts and Dashboard only after the owner has decided.
+**Status:** the owner confirmed all 11 points under "Decisions" on 2026-12-26.
 
 ## Global Constraints
 
@@ -135,7 +135,8 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - With the pointer resting on the line chart, a toggle by keyboard left the old tooltip with the hidden series' value. `hideTip` fixes it, but not at once: the tooltip was still there right after the key and gone 300 ms later. When the pointer leaves a chart, the tooltip goes between 99 and 199 ms later on the paused clock.
 - 390 px: the document is 390 px wide and the charts fit. With a radius of 70% the pie's labels "Coffee" and "Juice" disappeared; with the values above all three are shown. At 320 px they are cut to "C…" and "J…".
 - The charts follow the window width and the collapsed sidebar. With the library's own resizing, a timer that starts only after the browser reports the resize applies the new size, so on a paused clock a test repeats `runFor` until the widths match. That also works with the page's own observer.
-- `echarts-for-react` ignores the first resize it is told about. When the window went from 1280 to 390 px right after the canvas appeared, the charts stayed 718 px wide in a 308 px container for good. The page's own observer fixed it in 4 of 4 runs; calling `resize` in `onChartReady` did not.
+- `echarts-for-react` ignores the first resize it is told about. When the window went from 1280 to 390 px right after the canvas appeared, the charts stayed 718 px wide in a 308 px container for good. The page's own observer fixed it; calling `resize` in `onChartReady` did not. `a resize right after loading` passed 5 of 5 times with the observer and failed 5 of 5 without it.
+- `follows the width` passed 5 of 5 times, with containers of 308, 558 and 718 px, and failed 5 of 5 with each of its faults. Without the wait for a settled width, the first comparison at 390 px often came while the sidebar was still sliding (66 to 275 px).
 - Colours: all pairs in both themes pass a colour-blindness and a 3:1 contrast check against the surface. Labels are `#c9c9c9` in the dark theme.
 - With 260 px window height, Tab and Shift+Tab never put a chart button under the header.
 - Long text: all text on the page is fixed. The longest visible ones, the chart titles and the button names, fit at 390 and 320 px; the descriptions are visually hidden and don't widen the page.
@@ -159,8 +160,8 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - `a failed load, and trying again` — abort: exact alert text, and the sidebar still opens another page. On the page again, click "Try again" with the request still failing: a second request is sent, the alert is back, focus on "Try again". Then hold the request and press Enter: no alert, `aria-disabled`; release: the charts, focus on the first `h2`.
 - `the chart file loads only here` — collect script requests on File Download, then open Charts through the sidebar: exactly one new script.
 - `follows the theme` — with "Tea" off, toggle the theme: the axis labels' `fill` and Coffee's colour change, "Tea" is still off, the pie's screenshot differs. Back again: the first label colour.
-- `follows the width` — window 390 px, then 900 px, then the sidebar collapsed at 900 px. At each step, first the container's width has changed, then each `svg` and `canvas` is as wide as its container (poll with `runFor(100)`) before the next step. At 390 px the document is not wider than the window (poll). Not at 1280 px: there the content has its full width with and without the sidebar.
-- `a resize right after loading` — without the clock: as soon as the canvas is there, window 390 px; the charts get the width of their container.
+- `follows the width` — window 390 px, then 900 px, then the sidebar collapsed at 900 px. At each step, in this order: the container's width differs from the step before; it has settled (poll until two reads in a row are equal, because the sidebar slides); each `svg` and `canvas` is as wide as its container (poll with `runFor(100)`). At 390 px the document is not wider than the window (poll). Not at 1280 px: there the content has its full width with and without the sidebar.
+- `a resize right after loading` — without the clock: as soon as the pie's `canvas` is there, window 390 px; the container gets narrower, and each `svg` and `canvas` becomes as wide as its container (poll).
 - `resets after leaving the page` — switch items off, leave through the sidebar, wait for the other `h1`, and back: all pressed.
 
 **Faults** — each was built into the prototype, and a short version of the test named here failed on it, while all of them passed without it:
@@ -178,7 +179,7 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 | `double-click and held Enter toggle once` | no `repeat` check; no `detail` check (tried one by one)                                                                |
 | `a failed load, and trying again`         | the import promise is cached; focus is not moved (one by one)                                                          |
 | `follows the theme`                       | light colours in both themes                                                                                           |
-| `follows the width`                       | the charts are never resized                                                                                           |
+| `follows the width`                       | the charts are never resized; resizing stops working just before the sidebar step (one by one)                         |
 | `a resize right after loading`            | the library's `autoResize` instead of the page's own observer                                                          |
 | `a toggle by keyboard hides the tooltip`  | no `hideTip`                                                                                                           |
 
@@ -329,25 +330,32 @@ Rules-keeper does not edit `CLAUDE.md` inside page branches: proposed rules go i
 
 All other proposals are kept.
 
-## Open decisions (owner)
+## Decisions (owner, 2026-12-26)
 
-None of these is confirmed. The tasks above follow the recommendations.
+All confirmed as recommended:
 
-1. **Chart animation.** Options: (a) off; (b) on, at most 1000 ms with everything. Recommended: (a). The drawing then changes at once, so a careless screenshot is not flaky by accident. Overlays and Toastr already train waiting for transitions.
-2. **Chart description.** Options: (a) visually hidden; (b) also a visible data table. Recommended: (a). It is what the task asks for, and Tables already covers tables. The cost: a sighted keyboard user can't read exact values, because the tooltip needs a pointer.
-3. **Same button names in two charts** (Coffee, Tea, Juice). Options: (a) yes, as a challenge; (b) different data for the pie. Recommended: (a). It trains scoping, and it is what makes "affects only its own chart" worth testing.
-4. **Double-click on a toggle button.** Options: (a) counts once, as on Tree Grid; (b) counts twice, as in the browser. Recommended: (a) for the chart buttons and "Pause", because an accidental double-click would otherwise seem to do nothing. The device switches stay native (twice).
-5. **Focus after a successful "Try again".** Options: (a) the first chart's heading; (b) the `h1`. Recommended: (a). The button disappears, and the heading is where the new content starts.
-6. **Does the log run while "Contacts" is open?** Options: (a) yes; (b) only while "Event log" is open. Recommended: (a). The house goes on without a viewer, "Pause" stays the only way to stop it, and it shows that a hidden panel can change.
-7. **Time shown for each event.** Options: (a) local time, with the UTC time in `datetime`; (b) time since the page opened; (c) UTC. Recommended: (a). It is what real logs show, and a test controls it with `timezoneId` and `page.clock`.
-8. **Size and start of the log.** Options: at most 50 and empty at first, or other numbers and some events from the start. Recommended: 50 and empty. 50 takes about four minutes by hand and no time with `page.clock`; events from before the page opened would need invented times.
-9. **Focus after a mouse drag.** Options: (a) the slider's thumb; (b) as Mantine leaves it, on a `div` without a role. Recommended: (a). A native slider does the same, and a screen reader then knows where it is.
-10. **What is kept after leaving the Dashboard.** Options: (a) nothing; (b) devices and temperature in `localStorage`. Recommended: (a). All other pages reset, and every test starts from a known state.
-11. **Announcing search results.** Options: (a) no live region at all; (b) announce the count, but only after the search text changes. Recommended: (a). The count also changes with every automatic event, and (b) needs a second text just for that. The cost: a screen reader user has to go to the count to read it.
+1. **Chart animation:** off. The drawing changes at once, so a careless screenshot is not flaky by accident. Overlays and Toastr already train waiting for transitions.
+2. **Chart description:** visually hidden, with no visible data table; Tables already covers tables. See "Accepted known gaps".
+3. **Same button names in two charts** (Coffee, Tea, Juice): yes, as a challenge. It trains scoping, and makes "affects only its own chart" worth testing.
+4. **Double-click on a toggle button** (the chart buttons, "Pause"): counts once, as on Tree Grid, because an accidental double-click would otherwise seem to do nothing. The device switches stay native (twice).
+5. **Focus after a successful "Try again":** the first chart's heading. The button disappears, and the new content starts there.
+6. **The log runs while "Contacts" is open.** "Pause" stays the only way to stop it, and it shows that a hidden panel can change.
+7. **Time shown for each event:** local time, with the UTC time in `datetime`. Real logs show it, and a test controls it with `timezoneId` and `page.clock`.
+8. **The log** keeps at most 50 events and starts empty. Events from before the page opened would need invented times.
+9. **Focus after a mouse drag:** the slider's thumb, as with a native slider, not Mantine's `div` without a role.
+10. **After leaving the Dashboard** nothing is kept. All other pages reset too, and every test starts from a known state.
+11. **Search results are not announced:** no live region at all, because the count also changes with every automatic event. See "Accepted known gaps".
+
+## Accepted known gaps
+
+The owner accepted these on 2026-12-26. They are not findings for a reviewer or test-writer.
+
+- **Charts (decision 2):** a sighted keyboard user can't read exact values. The tooltip needs a pointer, and the description with the same values is visually hidden.
+- **Dashboard (decision 11):** a screen reader user is not told how many events a search finds, and has to go to the count to read it.
 
 ## Done when
 
-- [ ] The owner has decided the open points, and this plan records it.
+- [x] The owner has decided the open points, and this plan records it (2026-12-26).
 - [ ] P1 and two page PRs merged, CI green, both pages live on the site.
 - [ ] Neither page renders "Coming soon".
 - [ ] Phase 5 is marked done in design doc section 11.
