@@ -1294,11 +1294,16 @@ test.describe('Layout', () => {
       email: `${'W'.repeat(48)}@example.com`,
     }
     expect(long.email).toHaveLength(60)
-    const columnBox = async () => {
-      const box = (await header(page, 'Age').boundingBox())!
-      return { x: box.x, width: box.width }
+    // All seven: a long name can squeeze "Username" while "Age" stays where it was.
+    const columnBoxes = async () => {
+      const boxes = []
+      for (const name of [...COLUMNS, 'Actions'] as const) {
+        const { x, width } = (await header(page, name).boundingBox())!
+        boxes.push({ name, x, width })
+      }
+      return boxes
     }
-    const before = await columnBox()
+    const before = await columnBoxes()
 
     await startEdit(page, ANN)
     await fillRow(page, long)
@@ -1309,7 +1314,7 @@ test.describe('Layout', () => {
       status: `Saved ${nameOf(long)}. ${START}`,
     })
     await expect(deleteButton(page, long)).toBeInViewport({ ratio: 1 })
-    expect(await columnBox()).toEqual(before)
+    expect(await columnBoxes()).toEqual(before)
 
     const widths = await body(page)
       .getByRole('row')
