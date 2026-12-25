@@ -148,7 +148,7 @@ Each parallel task is a separate branch in a separate `git worktree` (a separate
 | 1     | Forms (Form Layouts, Datepicker) — done                                                                                             | Owner + agents (first practice, one task at a time)         |
 | 2     | Overlays (5 pages) — done                                                                                                           | Wave 1 in parallel, then one session at a time (section 10) |
 | 3     | Extra (Calendar, Drag & Drop, File Download) — done                                                                                 | one session at a time for now (section 10)                  |
-| 4     | Tables                                                                                                                              |                                                             |
+| 4     | Tables — done                                                                                                                       |                                                             |
 | 5     | Charts + Dashboard                                                                                                                  |                                                             |
 | 6     | Auth                                                                                                                                |                                                             |
 
