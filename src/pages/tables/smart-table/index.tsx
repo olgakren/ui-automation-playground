@@ -22,7 +22,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 
-import { keepFocusOnRepeatedClick } from './buttons'
+import { useDoubleClickGuard } from './buttons'
 import { EditRow } from './EditRow'
 import {
   COLUMN_LABELS,
@@ -109,6 +109,8 @@ export default function SmartTablePage() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [lastAction, setLastAction] = useState<LastAction | null>(null)
   const pendingFocus = useRef<FocusTarget | null>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  useDoubleClickGuard(pageRef)
 
   const columnFilters = useMemo(
     () =>
@@ -307,15 +309,11 @@ export default function SmartTablePage() {
   )
 
   return (
-    <Stack gap="sm">
+    <Stack gap="sm" ref={pageRef}>
       <Title order={1}>Smart Table</Title>
 
       {/* Above the table, so that the page buttons don't move when a page has fewer rows. */}
-      <Group
-        justify="space-between"
-        className={classes.toolbar}
-        onMouseDown={keepFocusOnRepeatedClick}
-      >
+      <Group justify="space-between" className={classes.toolbar}>
         <Button
           id={addButtonId}
           disabled={isEditing}
@@ -420,10 +418,12 @@ export default function SmartTablePage() {
           <Table.Tbody onKeyDown={ignoreHeldEnter}>
             {draft?.id === 'new' && renderEditRow('edit-new', draft)}
             {pageRows.map((person) =>
-              // The two rows of a person have different keys, so React never turns the "Edit"
+              // The two rows of a person have different keys, so that React never turns the "Edit"
               // button into the submit button "Save". If it reused the element, one click on
               // "Edit" would open the row and save it at once: the button would become a submit
-              // button while its click is still being handled.
+              // button while its click is still being handled. The keys are a safeguard: today
+              // the rows are also different components, which React doesn't reuse for each other.
+              // They keep it so if the rows are ever merged into one component.
               draft?.id === person.id ? (
                 renderEditRow(`edit-${person.id}`, draft)
               ) : (

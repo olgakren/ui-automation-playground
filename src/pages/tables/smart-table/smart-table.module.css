@@ -30,8 +30,9 @@
   opacity: 0.6;
 }
 
-/* A mousedown on a disabled button moves focus to the body, and the button gets no event that
-   could prevent it. Without pointer events the toolbar gets the mousedown instead. */
+/* A mousedown on a disabled button moves focus to the body, and no event is sent, not even to the
+   document, so nothing could prevent it. Without pointer events the element behind the button gets
+   the mousedown, and useDoubleClickGuard can act on it. */
 .toolbar :disabled {
   pointer-events: none;
 }

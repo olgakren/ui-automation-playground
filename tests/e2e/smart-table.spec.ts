@@ -822,6 +822,19 @@ test.describe('Editing', () => {
     await pageButton(page, 'Page 3').click()
     await expectView(page, { ids: PAGE_3, people, status: 'Rows 21–25 of 25.', current: 3 })
   })
+  test('an edit of the last row that no longer matches', async ({ page }) => {
+    await filter(page, 'Filter by last name').fill('lee')
+    await startEdit(page, byId(21))
+    await fillRow(page, { last: 'Zed' })
+    await saveButton(page).click()
+    await expectView(page, {
+      ids: [2],
+      status: 'Saved Ann Zed, ID 21. It does not match the filters. Row 1 of 1.',
+      count: 1,
+      filters: { 'Filter by last name': 'lee' },
+    })
+    await expect(editButton(page, ANN)).toBeFocused()
+  })
 })
 
 test.describe('Validation', () => {
@@ -1195,14 +1208,42 @@ test.describe('Deleting', () => {
 })
 
 test.describe('Double-click and held Enter', () => {
-  // By coordinates, not locator.dblclick: the first click replaces or disables the button, and the
-  // second one must land on whatever is at the same place then.
-  async function doubleClick(page: Page, button: Locator) {
+  type Point = { x: number; y: number }
+  const inBox = (point: Point, box: Point & { width: number; height: number }) =>
+    point.x >= box.x &&
+    point.x <= box.x + box.width &&
+    point.y >= box.y &&
+    point.y <= box.y + box.height
+  const boxOf = async (locator: Locator) => (await locator.boundingBox())!
+
+  // By coordinates, not locator.dblclick: the first click replaces, moves or disables the button,
+  // and the second one must land on whatever is at the same place then. Returns that place.
+  async function doubleClickAnywhere(page: Page, button: Locator) {
     await expect(button).toBeInViewport({ ratio: 1 })
+    const box = await boxOf(button)
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await page.mouse.dblclick(point.x, point.y)
+    return point
+  }
+
+  async function doubleClick(page: Page, button: Locator) {
     expect(await scrollY(page)).toBe(0)
-    const box = (await button.boundingBox())!
-    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+    const point = await doubleClickAnywhere(page, button)
     expect(await scrollY(page)).toBe(0)
+    return point
+  }
+
+  // Setup check: the second click landed on the page, but on no button.
+  async function expectNoButtonAt(page: Page, point: Point) {
+    const found = await page.evaluate(({ x, y }) => {
+      type El = { closest: (selector: string) => El | null; textContent: string }
+      const { document } = globalThis as unknown as {
+        document: { elementFromPoint: (x: number, y: number) => El | null }
+      }
+      const element = document.elementFromPoint(x, y)
+      return { onPage: element !== null, button: element?.closest('button')?.textContent ?? null }
+    }, point)
+    expect(found).toEqual({ onPage: true, button: null })
   }
 
   test('a double-click on "Edit" only opens the row', async ({ page }) => {
@@ -1269,6 +1310,200 @@ test.describe('Double-click and held Enter', () => {
     await expect(pageButton(page, 'Page 3')).toBeFocused()
   })
 
+  test('a double-click on "Save" when no row is left', async ({ page }) => {
+    const mia = { ...MIA, last: 'Zed' }
+    await filter(page, 'Filter by last name').fill('hart')
+    await startEdit(page, MIA)
+    await fillRow(page, { last: 'Zed' })
+    const point = await doubleClick(page, saveButton(page))
+    await expectView(page, {
+      ids: [],
+      status: `Saved ${nameOf(mia)}. It does not match the filters. No matching rows.`,
+      count: 1,
+      filters: { 'Filter by last name': 'hart' },
+    })
+    await expectNoButtonAt(page, point)
+    await expect(addPerson(page)).toBeFocused()
+  })
+
+  test('a double-click on "Save" when the last row goes', async ({ page }) => {
+    await filter(page, 'Filter by last name').fill('lee')
+    await startEdit(page, byId(21))
+    await fillRow(page, { last: 'Zed' })
+    const point = await doubleClick(page, saveButton(page))
+    await expectView(page, {
+      ids: [2],
+      status: 'Saved Ann Zed, ID 21. It does not match the filters. Row 1 of 1.',
+      count: 1,
+      filters: { 'Filter by last name': 'lee' },
+    })
+    await expectNoButtonAt(page, point)
+    await expect(editButton(page, ANN)).toBeFocused()
+  })
+
+  test('a double-click on "Cancel" of a new row when nothing matches', async ({ page }) => {
+    const dialogs = answerDialogs(page, 'dismiss')
+    const view: View = {
+      ids: [],
+      status: 'No matching rows.',
+      count: 1,
+      filters: { 'Filter by last name': 'xyz' },
+    }
+    await filter(page, 'Filter by last name').fill('xyz')
+    await expectView(page, view)
+    await startAdding(page)
+    const point = await doubleClick(page, cancelButton(page))
+    await expectView(page, view)
+    await expectNoButtonAt(page, point)
+    await expect(addPerson(page)).toBeFocused()
+    expect(dialogs).toEqual([])
+  })
+
+  test.describe('on a low window', () => {
+    test.use({ viewport: { width: 1280, height: 500 } })
+
+    test('a double-click on "Cancel" that scrolls the page', async ({ page }) => {
+      const dialogs = answerDialogs(page, 'dismiss')
+      await startAdding(page)
+      // The distance that puts "Cancel" where "Page 3" is while the page is not scrolled. Measured,
+      // because it depends on the fonts of the machine.
+      expect(await scrollY(page)).toBe(0)
+      const cancel = await boxOf(cancelButton(page))
+      const page3 = await boxOf(pageButton(page, 'Page 3'))
+      const distance = Math.round(cancel.y + cancel.height / 2 - (page3.y + page3.height / 2))
+      await page.evaluate(
+        (y) =>
+          (globalThis as unknown as { scrollTo: (x: number, y: number) => void }).scrollTo(0, y),
+        distance,
+      )
+      await expect.poll(() => scrollY(page)).toBe(distance)
+      const point = await doubleClickAnywhere(page, cancelButton(page))
+
+      // The setup: the first click scrolled the page back up, to the focused "Add person", and that
+      // brought "Page 3" under the pointer.
+      await expect.poll(() => scrollY(page)).toBe(0)
+      expect(inBox(point, await boxOf(pageButton(page, 'Page 3')))).toBe(true)
+
+      await expectView(page, { ids: PAGE_1, status: START })
+      await expect(addPerson(page)).toBeFocused()
+      expect(dialogs).toEqual([])
+    })
+  })
+
+  test.describe('at 390 px', () => {
+    // Tall enough for the whole page, so that only the table scrolls, and only sideways.
+    test.use({ viewport: { width: 390, height: 1200 } })
+
+    const tableX = async (page: Page) => (await boxOf(header(page, 'ID'))).x
+
+    // Scrolls the table with the wheel until the button is in view and stands still.
+    async function scrollTableTo(page: Page, button: Locator) {
+      await expect(button).not.toBeInViewport()
+      const before = await tableX(page)
+      // The middle of the window: filling the inputs can have scrolled the first column away.
+      const { y, height } = await boxOf(header(page, 'ID'))
+      await page.mouse.move(195, y + height / 2)
+      await page.mouse.wheel(700, 0)
+      await expect(button).toBeInViewport({ ratio: 1 })
+      await button.click({ trial: true })
+      expect(await tableX(page)).toBeLessThan(before)
+    }
+
+    // The setup: the first click scrolled the table back, to the focused "First name", and that
+    // brought another input under the pointer.
+    async function expectScrolledBack(page: Page, start: number, point: Point) {
+      await expect.poll(() => tableX(page)).toBe(start)
+      expect(inBox(point, await boxOf(input(page, 'Last name')))).toBe(true)
+    }
+
+    test('a double-click on "Edit" that scrolls the table', async ({ page }) => {
+      const start = await tableX(page)
+      await scrollTableTo(page, editButton(page, ANN))
+      const point = await doubleClick(page, editButton(page, ANN))
+      await expectScrolledBack(page, start, point)
+      await expect(input(page, 'First name')).toBeFocused()
+      await expectInputs(page, ANN)
+      await expectIds(page, PAGE_1)
+      await expect(status(page)).toHaveText(START)
+    })
+
+    test('a double-click on an invalid "Save" that scrolls the table', async ({ page }) => {
+      const start = await tableX(page)
+      await editButton(page, ANN).click()
+      await fillRow(page, { first: '' })
+      await scrollTableTo(page, saveButton(page))
+      const point = await doubleClick(page, saveButton(page))
+      await expectScrolledBack(page, start, point)
+      await expect(input(page, 'First name')).toBeFocused()
+      await expectErrors(page, { 'First name': 'Enter a first name' })
+      await expectInputs(page, { ...ANN, first: '' })
+      await expectIds(page, PAGE_1)
+      await expect(status(page)).toHaveText(START)
+    })
+
+    test('a double-click on "Save" when a long status moves the table', async ({ page }) => {
+      // The first row: whatever the font, there are only cells without buttons above its "Save".
+      const long = { ...MIA, first: 'W'.repeat(40), last: 'W'.repeat(40) }
+      await editButton(page, MIA).click()
+      await fillRow(page, long)
+      await scrollTableTo(page, saveButton(page))
+      const before = await boxOf(saveButton(page))
+      const point = await doubleClick(page, saveButton(page))
+      await expectView(page, {
+        ids: PAGE_1,
+        people: replaced(long),
+        status: `Saved ${nameOf(long)}. ${START}`,
+      })
+      // The setup: "Edit" took the place of "Save" in its row, but the status pushed the table down,
+      // so the second click landed above the buttons.
+      const after = await boxOf(editButton(page, long))
+      expect(after.x).toBe(before.x)
+      expect(after.y).toBeGreaterThan(point.y)
+      await expectNoButtonAt(page, point)
+      await expect(editButton(page, long)).toBeFocused()
+    })
+  })
+
+  test('a double-click on the text of a cell selects the word', async ({ page }) => {
+    const selection = () =>
+      page.evaluate(() =>
+        (globalThis as unknown as { getSelection: () => object }).getSelection().toString(),
+      )
+    // The place of the text itself: its cell is wider.
+    const wordCentre = (text: string) =>
+      body(page)
+        .getByText(text, { exact: true })
+        .evaluate((element) => {
+          type Rect = { x: number; y: number; width: number; height: number }
+          const { document } = globalThis as unknown as {
+            document: {
+              createRange: () => {
+                selectNodeContents: (node: unknown) => void
+                getBoundingClientRect: () => Rect
+              }
+            }
+          }
+          const textRange = document.createRange()
+          textRange.selectNodeContents(element)
+          const { x, y, width, height } = textRange.getBoundingClientRect()
+          return { x: x + width / 2, y: y + height / 2 }
+        })
+    const expectSelects = async (word: string) => {
+      const { x, y } = await wordCentre(word)
+      await page.mouse.dblclick(x, y)
+      await expect.poll(selection).toBe(word)
+    }
+    await expectSelects('Oscar')
+    await expectSelects('Fields')
+
+    // Also right after a double-click on a button, which must not switch it off.
+    await doubleClick(page, editButton(page, ANN))
+    await input(page, 'First name').press('Escape')
+    await expect(editButton(page, ANN)).toBeFocused()
+    await expectSelects('Hugo')
+    await expectView(page, { ids: PAGE_1, status: START })
+  })
+
   test('holding Enter on "Edit" only opens the row', async ({ page }) => {
     await editButton(page, ANN).focus()
     // Every down after the first is a repeat, as when the key is held.
@@ -1281,6 +1516,18 @@ test.describe('Double-click and held Enter', () => {
     await page.keyboard.press('Enter')
     await expectView(page, { ids: PAGE_1, status: `Saved Ann Lee, ID 2. ${START}` })
     await expect(editButton(page, ANN)).toBeFocused()
+  })
+  test('holding Enter on "Cancel" of a new row only cancels', async ({ page }) => {
+    await startAdding(page)
+    await cancelButton(page).focus()
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    await expectView(page, { ids: PAGE_1, status: START })
+    await expect(addPerson(page)).toBeFocused()
+
+    await page.keyboard.press('Enter')
+    await expectIds(page, ['New', ...PAGE_1])
+    await expect(input(page, 'First name')).toBeFocused()
   })
 })
 
