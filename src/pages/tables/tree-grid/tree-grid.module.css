@@ -1,0 +1,41 @@
+/* Long values wrap inside their own cell, also without spaces. */
+.table th,
+.table td {
+  overflow-wrap: anywhere;
+}
+
+/* Focus scrolls a row, or its button, only to the edge of the window. The margins keep it below
+   the site's fixed 60 px header and off the bottom edge. */
+.table tbody :is(tr, button) {
+  scroll-margin-top: 76px;
+  scroll-margin-bottom: 16px;
+}
+
+/* Inside the row: the scroll container cuts off anything outside its left and right edges. */
+.table tbody tr:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+/* 24 px per level. */
+.name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding-inline-start: calc((var(--level) - 1) * 24px);
+}
+
+/* As wide as a folder's button, so that all names of one level start at the same place. */
+.noButton {
+  flex: 0 0 24px;
+}
+
+.sortButton {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+}
