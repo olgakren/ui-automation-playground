@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-16-ui-automation-playground-design.md` (section 5 Dashboard and Charts rows, section 6 technology, section 11 phase 5).
 
-**Facts marked "Verified"** were seen on 2026-12-25 in Chromium, on prototypes of both pages in a throwaway copy of the project with the libraries installed. They are not checked in Firefox or Safari.
+**Facts marked "Verified"** were seen on 2026-12-25 and 2026-12-26 in Chromium, on prototypes of both pages in a throwaway copy of the project with the libraries installed. They are not checked in Firefox or Safari.
 
 **Status:** the owner confirmed all 11 points under "Decisions" on 2026-12-26.
 
@@ -111,7 +111,6 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - Pie: `radius: '58%'`, `labelLine: { length: 8, length2: 8 }`, `showEmptyCircle: false`. Tooltip: `transitionDuration: 0`, `confine: true`.
 - Hide the tooltip after a toggle with `dispatchAction({ type: 'hideTip' })` on the instance.
 - `opts` (the renderer) must be a stable object, and the theme goes into `option`, not into the component's `theme`: a changed `theme` or `opts` destroys the chart and builds a new one.
-
 - Width: `autoResize={false}`, and a `ResizeObserver` of the page's own on the `role="img"` element. When the instance's width differs from the element's, it calls `resize({ width: 'auto', height: 'auto' })`; without the arguments the chart keeps its old width. The library's own resizing misses an early change, see "Verified".
 
 **PLAYGROUND-CHALLENGEs:**
@@ -135,7 +134,7 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - With the pointer resting on the line chart, a toggle by keyboard left the old tooltip with the hidden series' value. `hideTip` fixes it, but not at once: the tooltip was still there right after the key and gone 300 ms later. When the pointer leaves a chart, the tooltip goes between 99 and 199 ms later on the paused clock.
 - 390 px: the document is 390 px wide and the charts fit. With a radius of 70% the pie's labels "Coffee" and "Juice" disappeared; with the values above all three are shown. At 320 px they are cut to "C…" and "J…".
 - The charts follow the window width and the collapsed sidebar. With the library's own resizing, a timer that starts only after the browser reports the resize applies the new size, so on a paused clock a test repeats `runFor` until the widths match. That also works with the page's own observer.
-- `echarts-for-react` ignores the first resize it is told about. When the window went from 1280 to 390 px right after the canvas appeared, the charts stayed 718 px wide in a 308 px container for good. The page's own observer fixed it; calling `resize` in `onChartReady` did not. `a resize right after loading` passed 5 of 5 times with the observer and failed 5 of 5 without it.
+- `echarts-for-react` ignores the first resize it is told about. When the window went from 1280 to 390 px right after the canvas appeared, the charts stayed 718 px wide in a 308 px container for good. The page's own observer fixed it; calling `resize` in `onChartReady` did not. Without the observer, a test with a single load is not reliable: with 6 parallel workers it wrongly passed 4 of 20 times. With 5 loads in one test, it failed 20 of 20 times with 6 workers and 10 of 10 with 3; in 3 of those 20 the first load looked right and only the second showed the fault. With the observer, the 5-load test passed 20 of 20 times with 6 workers.
 - `follows the width` passed 5 of 5 times, with containers of 308, 558 and 718 px, and failed 5 of 5 with each of its faults. Without the wait for a settled width, the first comparison at 390 px often came while the sidebar was still sliding (66 to 275 px).
 - Colours: all pairs in both themes pass a colour-blindness and a 3:1 contrast check against the surface. Labels are `#c9c9c9` in the dark theme.
 - With 260 px window height, Tab and Shift+Tab never put a chart button under the header.
@@ -161,7 +160,7 @@ Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warni
 - `the chart file loads only here` — collect script requests on File Download, then open Charts through the sidebar: exactly one new script.
 - `follows the theme` — with "Tea" off, toggle the theme: the axis labels' `fill` and Coffee's colour change, "Tea" is still off, the pie's screenshot differs. Back again: the first label colour.
 - `follows the width` — window 390 px, then 900 px, then the sidebar collapsed at 900 px. At each step, in this order: the container's width differs from the step before; it has settled (poll until two reads in a row are equal, because the sidebar slides); each `svg` and `canvas` is as wide as its container (poll with `runFor(100)`). At 390 px the document is not wider than the window (poll). Not at 1280 px: there the content has its full width with and without the sidebar.
-- `a resize right after loading` — without the clock: as soon as the pie's `canvas` is there, window 390 px; the container gets narrower, and each `svg` and `canvas` becomes as wide as its container (poll).
+- `a resize right after loading` — without the clock, **5 times in this one test**: window 1280 px, load the page; as soon as the pie's `canvas` is there, window 390 px; the container gets narrower, and each `svg` and `canvas` becomes as wide as its container (poll). Check every load before the next one. Don't shorten it to one load: the fault shows only if the resize arrives before the library's first resize callback, and on a busy machine it can arrive later, so a single load sometimes passes on a broken page. With 5 loads a miss is very unlikely, but not impossible. A comment in the test says so.
 - `resets after leaving the page` — switch items off, leave through the sidebar, wait for the other `h1`, and back: all pressed.
 
 **Faults** — each was built into the prototype, and a short version of the test named here failed on it, while all of them passed without it:
@@ -261,7 +260,7 @@ The other tests are not risky: a wrong page fails their plain assertions, and no
 - At 390 and 320 px the document is as wide as the window, with a full sequence of events, with all contacts, and with 300 letters without a space in the search field, the only place for text of any length. Right after a resize it is too wide for a moment (454 px, gone within 100 ms), so a test polls the width.
 - Both themes looked right.
 - `shell.spec.ts`, unchanged: 26 of 26 passed on a build with both prototypes.
-- The prototypes' 34 short specs of both pages (two of them only measure widths), each repeated 6 times: 204 of 204 passed.
+- The prototypes' 34 short specs of both pages (two of them only measure widths), each repeated 6 times: 204 of 204 passed. The two resize tests of Charts are not in this count; their results are under Charts.
 
 **Tests** (`tests/e2e/dashboard.spec.ts`, `timezoneId: 'Asia/Kolkata'`, viewport 1280 × 1000). `pauseAt` jumps over the first event, and its phase is unknown. So helper `openPaused` opens the log and clicks "Pause"; tests count from there. After "Resume" a full interval starts at a known moment. The clock is installed at 2026-12-24T10:00:00Z and paused at 10:01:00Z, so every event shows 15:3x:
 
