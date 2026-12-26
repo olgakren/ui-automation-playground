@@ -46,9 +46,9 @@
 
 **Files:** `package.json`, `package-lock.json`.
 
-- [ ] `npm install echarts@^6.1.0 echarts-for-react@^3.1.0`.
-- [ ] Nothing else: no page imports them yet.
-- [ ] No testability change → no test-writer step. Verify: all four checks green, and the main bundle in `npm run build` output has the same size as before.
+- [x] `npm install echarts@^6.1.0 echarts-for-react@^3.1.0`.
+- [x] Nothing else: no page imports them yet.
+- [x] No testability change → no test-writer step. Verify: all four checks green, and the main bundle in `npm run build` output has the same size as before.
 
 Verified: 6.1.0 and 3.1.0 are the newest versions and install without peer warnings. With no import, the main bundle stays at 837.43 kB.
 
@@ -355,6 +355,6 @@ The owner accepted these on 2026-12-26. They are not findings for a reviewer or 
 ## Done when
 
 - [x] The owner has decided the open points, and this plan records it (2026-12-26).
-- [ ] P1 and two page PRs merged, CI green, both pages live on the site.
-- [ ] Neither page renders "Coming soon".
-- [ ] Phase 5 is marked done in design doc section 11.
+- [x] P1 and two page PRs merged, CI green, both pages live on the site.
+- [x] Neither page renders "Coming soon".
+- [x] Phase 5 is marked done in design doc section 11.
