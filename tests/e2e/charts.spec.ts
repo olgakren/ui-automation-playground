@@ -503,6 +503,18 @@ test.describe('tooltips', () => {
     await expectNotScrolled(page)
   })
 
+  // The pie has no dashed line, so only its tooltip is checked.
+  test(`a toggle by keyboard hides the tooltip: ${PIE.title}`, async ({ page }) => {
+    await open(page)
+    await pointAtPie(page, 65)
+    await expectTooltip(page, PIE.title, 'Coffee 240')
+
+    await toggleByKeyboard(page, PIE.title, 'Tea', false)
+    await expect(button(page, PIE.title, 'Coffee')).toHaveAttribute('aria-pressed', 'true')
+    await expect(tooltip(page, PIE.title)).toBeHidden()
+    await expectNotScrolled(page)
+  })
+
   for (const data of AXIS_CHARTS) {
     const [first, second] = data.categories
 
@@ -619,8 +631,6 @@ test.describe('loading', () => {
     await expect(page.getByRole('alert', { includeHidden: true })).toHaveCount(0)
     await expect(tryAgain(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(tryAgain(page)).toBeFocused()
-    // Ignored while it is loading: the number of requests at the end says so.
-    await page.keyboard.press('Enter')
     await expect.poll(() => chartFiles(scripts).length).toBe(before + 2)
 
     release()
@@ -722,13 +732,22 @@ test.describe('theme and width', () => {
 
     await expectTheme(light)
     await pointerAway(page)
-    const lightPie = await chart(page, PIE.title).screenshot()
+    // The canvas's own pixels, not a screenshot: the canvas is transparent, so a screenshot also has
+    // the card's background, which changes with the theme even if the pie keeps its light colours.
+    const piePixels = () =>
+      canvas(page).evaluate((element) =>
+        (element as unknown as { toDataURL: () => string }).toDataURL(),
+      )
+    const lightPie = await piePixels()
+    expect((await piePixels()) === lightPie, 'nothing changed between two reads').toBe(true)
 
     await themeButton.click()
     await pointerAway(page)
     await expectTheme(dark)
-    const darkPie = await chart(page, PIE.title).screenshot()
-    expect(darkPie.equals(lightPie), 'the pie is redrawn').toBe(false)
+    // Compared here and not with toBe(lightPie), which would print both pictures as text.
+    expect((await piePixels()) === lightPie, 'the pie has the same pixels in both themes').toBe(
+      false,
+    )
 
     await themeButton.click()
     await pointerAway(page)

@@ -50,6 +50,8 @@ export function buildChartOption(
       // With nothing selected, ECharts would still draw its dashed pointer line.
       show: Object.values(selected).includes(true),
       trigger: kind === 'pie' ? 'item' : 'axis',
+      // Its own default, 'auto', wins over `animation: false` above: the dashed line would slide for
+      // 200 ms from one category to the next.
       axisPointer: { animation: false, lineStyle: { color: colors.text } },
       transitionDuration: 0,
       confine: true,
