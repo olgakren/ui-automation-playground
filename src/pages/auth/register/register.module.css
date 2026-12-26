@@ -1,0 +1,12 @@
+/* Focus scrolls a control only to the edge of the window. The margins keep it below the site's
+   fixed 60 px header and off the bottom edge. */
+.page :is(button, input, a, h2) {
+  scroll-margin-top: 76px;
+  scroll-margin-bottom: 16px;
+}
+
+/* During the request. Mantine styles only natively disabled controls. */
+.page :is(button, input)[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
