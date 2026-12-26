@@ -58,10 +58,10 @@ export function ChartSection({ chart, library, focusHeading }: ChartSectionProps
   }, [])
 
   // After a toggle by keyboard with the pointer resting on the chart, the tooltip would still show
-  // the old values. It and its dashed line come back when the pointer moves.
+  // the old values. This one call hides both the tooltip and its dashed line, on the pie too. They
+  // come back when the pointer moves.
   useEffect(() => {
     const instance = chartRef.current?.getEchartsInstance()
-    instance?.dispatchAction({ type: 'hideTip' })
     instance?.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' })
   }, [switchedOff])
 
