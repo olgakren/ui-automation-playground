@@ -19,7 +19,8 @@ export default function LoginPage() {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const signOutRef = useRef<HTMLButtonElement>(null)
-  const isSignOutPressed = useRef(false)
+  const submitRef = useRef<HTMLButtonElement>(null)
+  const isMovingButtonPressed = useRef(false)
 
   useEffect(() => {
     if (!focusOn) return
@@ -39,19 +40,24 @@ export default function LoginPage() {
     setFocusOn('email')
   }
 
-  // The first click of a double-click on "Sign out" brings the form back, so the second one lands on
-  // the form: its press would take focus from "Email", and its click could switch something there.
+  // A double-click on "Sign in" or "Sign out" counts once, because its first click can move the button
+  // away: errors push "Sign in" down, and "Sign out" is replaced by the form. The second click then
+  // lands on something else: its press would take focus from the field that has just got it, and its
+  // click could switch something there, such as "Remember me".
   // `detail` counts the clicks. Other double-clicks start with a press elsewhere and work as usual,
   // such as selecting a word.
   function notePress(event: MouseEvent) {
     if (event.detail === 1) {
-      isSignOutPressed.current = signOutRef.current?.contains(event.target as Node) ?? false
+      const pressed = event.target as Node
+      isMovingButtonPressed.current = [submitRef, signOutRef].some((button) =>
+        button.current?.contains(pressed),
+      )
     }
     ignoreSecondClick(event)
   }
 
   function ignoreSecondClick(event: MouseEvent) {
-    if (event.detail > 1 && isSignOutPressed.current) {
+    if (event.detail > 1 && isMovingButtonPressed.current) {
       event.preventDefault()
       event.stopPropagation()
     }
@@ -86,7 +92,7 @@ export default function LoginPage() {
           </Button>
         </Stack>
       ) : (
-        <SignInForm pageRef={pageRef} emailRef={emailRef} onSignIn={signIn} />
+        <SignInForm pageRef={pageRef} emailRef={emailRef} submitRef={submitRef} onSignIn={signIn} />
       )}
     </Stack>
   )

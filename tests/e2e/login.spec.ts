@@ -710,9 +710,55 @@ test.describe('held keys', () => {
   })
 })
 
-// Where the second click of a double-click on "Sign out" lands decides what the test proves, and it
-// depends on the layout. So each test checks that place first, and says so if it has moved.
+// The first click of a double-click on "Sign in" or "Sign out" can change what is under the pointer:
+// errors push "Sign in" down, and the form replaces "Sign out". Where the second click lands decides
+// what the test proves, and it depends on the layout. So each test on these two buttons that relies
+// on that place checks it before the result it is about, and says so if it has moved.
 test.describe('double-click', () => {
+  test('a double-click near the left edge of "Sign in" on an empty form', async ({ page }) => {
+    await open(page)
+    const { x, y, height } = await boxOf(signIn(page))
+    const point = { x: x + 8, y: y + height / 2 }
+    await page.mouse.dblclick(point.x, point.y)
+    await page.clock.runFor(WAIT)
+    await expectError(email(page), NO_EMAIL)
+    await expectError(password(page), NO_PASSWORD)
+    expect(await scrollY(page)).toBe(0)
+
+    // Only there would the second click tick the checkbox.
+    expect(
+      (await isOn(point, remember(page))) || (await isOn(point, formLabel(page, 'Remember me'))),
+      'the layout has changed: the second click misses "Remember me" and its label, so this test proves nothing',
+    ).toBe(true)
+    await expect(remember(page)).not.toBeChecked()
+    await expect(email(page)).toBeFocused()
+  })
+
+  test('a double-click on "Sign in" without a password', async ({ page }) => {
+    await open(page)
+    await email(page).fill(EMAIL)
+    const point = await centreOf(signIn(page))
+    await signIn(page).dblclick()
+    await page.clock.runFor(WAIT)
+    await expectNoError(email(page))
+    await expectError(password(page), NO_PASSWORD)
+    expect(await scrollY(page)).toBe(0)
+
+    // On "Password" or its label the second click would leave focus on "Password" by itself. On the
+    // button it would submit again, which moves focus there too.
+    for (const { name, locator } of [
+      { name: 'the "Password" input', locator: password(page) },
+      { name: 'the label "Password"', locator: formLabel(page, 'Password') },
+      { name: '"Sign in"', locator: signIn(page) },
+    ]) {
+      expect(
+        await isOn(point, locator),
+        `the layout has changed: the second click lands on ${name}, so this test proves nothing`,
+      ).toBe(false)
+    }
+    await expect(password(page)).toBeFocused()
+  })
+
   test('a double-click on "Sign out"', async ({ page }) => {
     await open(page)
     await signInAs(page)

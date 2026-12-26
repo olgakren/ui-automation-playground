@@ -21,10 +21,11 @@ type Field = 'email' | 'password'
 type SignInFormProps = {
   pageRef: RefObject<HTMLDivElement | null>
   emailRef: RefObject<HTMLInputElement | null>
+  submitRef: RefObject<HTMLButtonElement | null>
   onSignIn: (isRemembered: boolean) => void
 }
 
-export function SignInForm({ pageRef, emailRef, onSignIn }: SignInFormProps) {
+export function SignInForm({ pageRef, emailRef, submitRef, onSignIn }: SignInFormProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isRemembered, setIsRemembered] = useState(false)
@@ -148,7 +149,7 @@ export function SignInForm({ pageRef, emailRef, onSignIn }: SignInFormProps) {
           {/* PLAYGROUND-CHALLENGE: the answer takes 800 ms, and meanwhile the button is only
               `aria-disabled`: trains waiting for the result and not for a time.
               Page design: a real sign-in asks a server, and a disabled button would lose focus. */}
-          <Button type="submit" aria-disabled={isSending || undefined}>
+          <Button ref={submitRef} type="submit" aria-disabled={isSending || undefined}>
             Sign in
           </Button>
           {/* Always in the DOM: screen readers announce only a change inside a known status. */}
