@@ -75,6 +75,8 @@ export default function LoginPage() {
       </div>
       {isSignedIn ? (
         <Stack gap="lg" align="flex-start">
+          {/* The 20 px gap keeps the middle of "Sign out" off the "Email" field that replaces it at
+              1280 px: the e2e test of a double-click there depends on it. */}
           {/* Focus goes here and not to the button: a user who still holds Enter would press it. */}
           <Title ref={headingRef} order={2} size="h4" tabIndex={-1}>
             Signed in as {DEMO_EMAIL}

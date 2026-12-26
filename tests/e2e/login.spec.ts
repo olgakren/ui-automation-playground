@@ -150,6 +150,13 @@ async function centreOf(locator: Locator) {
   return { x: x + width / 2, y: y + height / 2 }
 }
 
+const formLabel = (page: Page, text: string) => form(page).getByText(text, { exact: true })
+
+async function isOn(point: { x: number; y: number }, locator: Locator) {
+  const { x, y, width, height } = await boxOf(locator)
+  return point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height
+}
+
 async function hold(page: Page, key: string, times: number) {
   for (let i = 0; i < times; i++) await page.keyboard.down(key)
   await page.keyboard.up(key)
@@ -703,6 +710,8 @@ test.describe('held keys', () => {
   })
 })
 
+// Where the second click of a double-click on "Sign out" lands decides what the test proves, and it
+// depends on the layout. So each test checks that place first, and says so if it has moved.
 test.describe('double-click', () => {
   test('a double-click on "Sign out"', async ({ page }) => {
     await open(page)
@@ -711,15 +720,21 @@ test.describe('double-click', () => {
     await signOut(page).dblclick()
     await page.clock.runFor(WAIT)
     await expectEmptyForm(page)
-    await expect(email(page)).toBeFocused()
-
-    // The second click landed between the fields. On "Email" it would leave focus there by itself,
-    // and the test would prove nothing.
-    const field = await boxOf(email(page))
-    const label = await boxOf(form(page).getByText('Password', { exact: true }))
-    expect(point.y).toBeGreaterThan(field.y + field.height)
-    expect(point.y).toBeLessThan(label.y)
     expect(await scrollY(page)).toBe(0)
+
+    // On "Email" or its label the second click would leave focus on "Email" by itself. On the label
+    // "Password" a page that doesn't stop the second press passes too.
+    for (const { name, locator } of [
+      { name: 'the "Email" input', locator: email(page) },
+      { name: 'the label "Email"', locator: formLabel(page, 'Email') },
+      { name: 'the label "Password"', locator: formLabel(page, 'Password') },
+    ]) {
+      expect(
+        await isOn(point, locator),
+        `the layout has changed: the second click lands on ${name}, so this test proves nothing`,
+      ).toBe(false)
+    }
+    await expect(email(page)).toBeFocused()
   })
 
   test.describe('narrow window', () => {
@@ -733,15 +748,14 @@ test.describe('double-click', () => {
       await page.clock.runFor(WAIT)
       // Also checks that the password is hidden and "Remember me" is unchecked.
       await expectEmptyForm(page)
-      await expect(email(page)).toBeFocused()
-
-      // Here the second click landed on the label "Password", which would focus that field.
-      const label = await boxOf(form(page).getByText('Password', { exact: true }))
-      expect(point.x).toBeGreaterThan(label.x)
-      expect(point.x).toBeLessThan(label.x + label.width)
-      expect(point.y).toBeGreaterThan(label.y)
-      expect(point.y).toBeLessThan(label.y + label.height)
       expect(await scrollY(page)).toBe(0)
+
+      // Only on the label "Password" would the second click move focus, to that field.
+      expect(
+        await isOn(point, formLabel(page, 'Password')),
+        'the layout has changed: the second click misses the label "Password", so this test proves nothing',
+      ).toBe(true)
+      await expect(email(page)).toBeFocused()
     })
   })
 
