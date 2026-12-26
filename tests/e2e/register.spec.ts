@@ -135,6 +135,21 @@ async function expectErrors(page: Page, errors: Partial<Record<Field, string>>) 
   }
 }
 
+// After a submit of an invalid form: the errors, focus on the first wrong field and no request,
+// neither at once nor later.
+async function expectNotSent(page: Page, errors: Partial<Record<Field, string>>, focused: Field) {
+  const expectOnlyErrors = async () => {
+    await expectErrors(page, errors)
+    await expect(field(page, focused)).toBeFocused()
+    await expectIdle(page)
+  }
+  await expectOnlyErrors()
+  await page.clock.runFor(WAIT)
+  await expect(result(page)).toHaveCount(0)
+  await expect(alert(page)).toHaveCount(0)
+  await expectOnlyErrors()
+}
+
 async function expectEmptyForm(page: Page) {
   await expect(form(page)).toBeVisible()
   await expect(result(page)).toHaveCount(0)
@@ -298,9 +313,7 @@ test.describe('validation', () => {
       await fillIn(page, { [key]: value })
       await field(page, 'terms').focus()
       await create(page).click()
-      await expectErrors(page, { [key]: error })
-      await expect(field(page, key)).toBeFocused()
-      await expectIdle(page)
+      await expectNotSent(page, { [key]: error }, key)
     })
   }
 
@@ -309,9 +322,7 @@ test.describe('validation', () => {
     await fillIn(page)
     await field(page, 'terms').uncheck()
     await submit(page)
-    await expectErrors(page, { terms: EMPTY.terms })
-    await expect(field(page, 'terms')).toBeFocused()
-    await expectIdle(page)
+    await expectNotSent(page, { terms: EMPTY.terms }, 'terms')
     await page.keyboard.press('Space')
     await expect(field(page, 'terms')).toBeChecked()
     await expectErrors(page, {})
@@ -330,9 +341,7 @@ test.describe('validation', () => {
       await open(page)
       await fillIn(page, { password: value, repeat: value })
       await submit(page)
-      await expectErrors(page, { password: error })
-      await expect(field(page, 'password')).toBeFocused()
-      await expectIdle(page)
+      await expectNotSent(page, { password: error }, 'password')
 
       await field(page, 'repeat').fill(VALID.password)
       await field(page, 'password').fill(VALID.password)
@@ -355,9 +364,7 @@ test.describe('validation', () => {
     await open(page)
     await fillIn(page, { password: 'Abcdefg2', repeat: 'Abcdefg1' })
     await submit(page)
-    await expectErrors(page, { repeat: MISMATCH })
-    await expect(field(page, 'repeat')).toBeFocused()
-    await expectIdle(page)
+    await expectNotSent(page, { repeat: MISMATCH }, 'repeat')
 
     // Corrected in the first password only.
     await field(page, 'password').press('End')
@@ -377,7 +384,7 @@ test.describe('validation', () => {
     await open(page)
     await fillIn(page, { repeat: `${VALID.password} ` })
     await submit(page)
-    await expectErrors(page, { repeat: MISMATCH })
+    await expectNotSent(page, { repeat: MISMATCH }, 'repeat')
   })
 
   test('a corrected field shows an error again only after the next submit', async ({ page }) => {
@@ -432,15 +439,7 @@ test.describe('validation', () => {
   test('an invalid form is not sent', async ({ page }) => {
     await open(page)
     await submit(page)
-    await expect(field(page, 'name')).toBeFocused()
-    await expectIdle(page)
-
-    await page.clock.runFor(WAIT)
-    await expect(result(page)).toHaveCount(0)
-    await expect(alert(page)).toHaveCount(0)
-    await expectErrors(page, EMPTY)
-    await expectIdle(page)
-    await expect(field(page, 'name')).toBeFocused()
+    await expectNotSent(page, EMPTY, 'name')
   })
 
   test('one click submits from an invalid field', async ({ page }) => {
@@ -789,13 +788,20 @@ test.describe('held keys', () => {
 // would submit again, and on the field that should have focus, or its label, focus would end up
 // right by itself. So each test checks that place before the focus, and says so if it has moved.
 test.describe('double-click', () => {
-  async function doubleClickCreate(page: Page, focused: Field) {
+  // Returns the point of both clicks.
+  async function doubleClickMiddle(page: Page, focused: Field) {
     const point = await centreOf(create(page))
     await create(page).dblclick()
-    await page.clock.runFor(WAIT)
     // The button has moved only when the errors are there.
     await expect(field(page, focused)).toHaveAttribute('aria-invalid', 'true')
+    await expectIdle(page)
+    await page.clock.runFor(WAIT)
     expect(await scrollY(page)).toBe(0)
+    return point
+  }
+
+  async function doubleClickCreate(page: Page, focused: Field) {
+    const point = await doubleClickMiddle(page, focused)
     for (const { name, locator } of [
       { name: '"Create account"', locator: create(page) },
       { name: `the "${LABELS[focused]}" input`, locator: field(page, focused) },
@@ -836,6 +842,43 @@ test.describe('double-click', () => {
     await expect(field(page, 'terms')).toBeChecked()
     await expectIdle(page)
   })
+
+  // With only some errors, the terms are under the pointer at the second click. A page that stops
+  // only the second press, and not the second click, switches them.
+  for (const { width, accepted } of [
+    { width: 390, accepted: false },
+    { width: 320, accepted: true },
+  ]) {
+    test.describe(`${width} px wide, on the terms`, () => {
+      test.use({ viewport: { width, height: 720 } })
+
+      const state = accepted ? 'accepted' : 'not accepted'
+      test(`a double-click on the submit button counts once: terms stay ${state}, ${width} px`, async ({
+        page,
+      }) => {
+        await open(page)
+        await fillIn(page, { name: '', email: '' })
+        await field(page, 'terms').setChecked(accepted)
+        const point = await doubleClickMiddle(page, 'name')
+
+        // Before the check of the place: switching the terms removes their error, and with it a part
+        // of the label's width.
+        await expect(field(page, 'terms')).toBeChecked({ checked: accepted })
+        expect(
+          (await isOn(point, field(page, 'terms'))) || (await isOn(point, label(page, 'terms'))),
+          'the layout has changed: the second click misses the terms and their label, so this test proves nothing',
+        ).toBe(true)
+
+        await expectErrors(page, {
+          name: EMPTY.name,
+          email: EMPTY.email,
+          ...(accepted ? {} : { terms: EMPTY.terms }),
+        })
+        await expect(field(page, 'name')).toBeFocused()
+        await expectIdle(page)
+      })
+    })
+  }
 
   test('a double-click selects a word in "Full name"', async ({ page }) => {
     const expectSelects = async () => {
