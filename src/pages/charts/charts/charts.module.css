@@ -1,0 +1,29 @@
+.area {
+  position: relative;
+}
+
+.chart {
+  height: 280px;
+}
+
+/* Over the middle of the chart, so that nothing moves when the text comes and goes. */
+.status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Filled while pressed, only outlined while not: the state doesn't depend on the colour. */
+.square {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--item-color);
+  border-radius: 2px;
+}
+
+.square[data-filled] {
+  background-color: var(--item-color);
+}
