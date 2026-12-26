@@ -149,7 +149,7 @@ Each parallel task is a separate branch in a separate `git worktree` (a separate
 | 2     | Overlays (5 pages) — done                                                                                                           | Wave 1 in parallel, then one session at a time (section 10) |
 | 3     | Extra (Calendar, Drag & Drop, File Download) — done                                                                                 | one session at a time for now (section 10)                  |
 | 4     | Tables — done                                                                                                                       |                                                             |
-| 5     | Charts + Dashboard                                                                                                                  |                                                             |
+| 5     | Charts + Dashboard — done                                                                                                           |                                                             |
 | 6     | Auth                                                                                                                                |                                                             |
 
 The order of phases 1–6 can change.
