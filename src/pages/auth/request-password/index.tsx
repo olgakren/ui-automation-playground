@@ -17,12 +17,12 @@ export default function RequestPasswordPage() {
     if (isAnswered) focusInPage(pageRef.current, headingRef.current)
   }, [isAnswered])
 
-  // A double-click on "Send link" counts once, because the error of its first click pushes the
-  // button down. The second press then lands on something else and would take focus from "Email",
-  // which has just got it. The second click is ignored as on the other Auth pages; here nothing under
-  // the pointer would react to it.
-  // `detail` counts the clicks. Other double-clicks start with a press elsewhere and work as usual,
-  // such as selecting a word.
+  // Quick clicks in a row on "Send link" count once: every press and click after the first is
+  // ignored. After an error the button moves down, and the next press would land beside it and take
+  // focus from "Email". After the answer a link takes the button's place, and the next click would
+  // open it.
+  // `detail` counts the clicks. A series that starts elsewhere works as usual, such as a
+  // double-click that selects a word.
   function notePress(event: MouseEvent) {
     if (event.detail === 1) {
       isSubmitPressed.current = submitRef.current?.contains(event.target as Node) ?? false

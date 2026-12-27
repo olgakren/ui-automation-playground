@@ -391,9 +391,15 @@ test.describe('answer', () => {
 })
 
 test.describe('double-click', () => {
-  // The error of the first click pushes "Send link" down, so the second click lands on something
-  // else. On the button it would submit again, and on "Email" or its label focus would end up right
-  // by itself. So the test checks that place before the focus, and says so if it has moved.
+  // What a further click on "Send link" hits depends on the layout, so the two tests in this loop
+  // check that place first, and say so if it has moved.
+  //
+  // Empty form: the error of the first click pushes "Send link" down, so the second click lands on
+  // something else. On the button it would submit again, and on "Email" or its label focus would end
+  // up right by itself.
+  //
+  // Valid email: the answer's link appears where the left part of "Send link" was, so a user who
+  // keeps clicking would open it.
   for (const width of [1280, 320]) {
     test.describe(`${width} px wide`, () => {
       test.use({ viewport: { width, height: 720 } })
@@ -418,6 +424,52 @@ test.describe('double-click', () => {
 
         await expectNotSent(page, EMPTY)
         expect(await scrollY(page)).toBe(0)
+      })
+
+      test(`repeated clicks on "Send link" don't open the link of the answer: ${width} px`, async ({
+        page,
+      }) => {
+        await open(page)
+        await email(page).fill(OTHER_EMAIL)
+        const { x, y } = await boxOf(send(page))
+        const point = { x: x + 40, y: y + 6 }
+        await page.mouse.move(point.x, point.y)
+        // One series of clicks has a growing count; 1 starts a new series.
+        const click = async (clickCount: number) => {
+          await page.mouse.down({ clickCount })
+          await page.mouse.up({ clickCount })
+        }
+
+        await click(1)
+        await expectBusy(page)
+        for (const count of [2, 3]) {
+          await page.clock.runFor(300)
+          await click(count)
+          await expectBusy(page)
+        }
+        // Still the first request: the answer comes 800 ms after the first click.
+        await page.clock.runFor(REQUEST - 600 - 1)
+        await expectBusy(page)
+        await page.clock.runFor(1)
+        await expectAnswered(page)
+        await expect(result(page)).toBeFocused()
+
+        expect(
+          (await isOn(point, chooseLink(page))) && (await scrollY(page)) === 0,
+          'the layout has changed: the next click misses "Choose a new password", so this test proves nothing',
+        ).toBe(true)
+
+        await click(4)
+        await page.clock.runFor(WAIT)
+        await expect(page).toHaveURL(/\/auth\/request-password$/)
+        await expect(heading(page, 'Request Password')).toBeVisible()
+        await expectAnswered(page)
+        await expect(result(page)).toBeFocused()
+
+        // A new click at the same point does open the link.
+        await click(1)
+        await expect(heading(page, 'Reset Password')).toBeVisible()
+        await expect(page).toHaveURL(/\/auth\/reset-password$/)
       })
     })
   }
