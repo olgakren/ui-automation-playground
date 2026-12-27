@@ -150,7 +150,7 @@ Each parallel task is a separate branch in a separate `git worktree` (a separate
 | 3     | Extra (Calendar, Drag & Drop, File Download) — done                                                                                 | one session at a time for now (section 10)                  |
 | 4     | Tables — done                                                                                                                       |                                                             |
 | 5     | Charts + Dashboard — done                                                                                                           |                                                             |
-| 6     | Auth                                                                                                                                |                                                             |
+| 6     | Auth — done                                                                                                                         |                                                             |
 
 The order of phases 1–6 can change.
 

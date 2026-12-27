@@ -29,6 +29,7 @@ Steps:
    - Web-first assertions only. No `waitForTimeout` or `setTimeout`.
    - A test that a control is absent must also see hidden ones: `includeHidden: true`, or a CSS locator with a comment why. A plain `getByRole` skips `aria-hidden` elements, so it passes even when the control is there. Don't filter by name if the control may have none; list all buttons in the section, as the example does. Example: the up/down buttons test in `tests/e2e/toastr.spec.ts`.
    - When a test compares two screenshots, the compared area must not include anything else that changes in the same step (for example, a card's background on a theme change). Otherwise the comparison passes even when the element itself is wrong.
+   - A test that clicks a point chosen by position (for example, where a link will appear under the pointer) measures the elements first instead of using fixed numbers, checks where the point lands, and fails with a clear message if the layout has changed. Before the push, run such a spec once with a wide font too (Verdana or DejaVu Sans), through a temporary change that is not committed. CI's Linux font is wider than the one on macOS: on Request Password (2026-12-27) a text took one more line there and moved a link away from the click. Example: the repeated clicks test in `tests/e2e/request-password.spec.ts`.
    - Timed checks: follow "Timed checks (rule 8)" below.
    - One `test.describe` per page section; test names describe user behaviour.
 4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
