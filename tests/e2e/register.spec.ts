@@ -387,6 +387,13 @@ test.describe('validation', () => {
     await expectNotSent(page, { repeat: MISMATCH }, 'repeat')
   })
 
+  test('letter case is a difference', async ({ page }) => {
+    await open(page)
+    await fillIn(page, { repeat: VALID.password.toLowerCase() })
+    await submit(page)
+    await expectNotSent(page, { repeat: MISMATCH }, 'repeat')
+  })
+
   test('a corrected field shows an error again only after the next submit', async ({ page }) => {
     await open(page)
     await submit(page)
@@ -895,6 +902,99 @@ test.describe('double-click', () => {
     await create(page).dblclick()
     await expectErrors(page, EMPTY)
     await expectSelects()
+  })
+})
+
+test.describe('repeated clicks', () => {
+  // Only in a low window does the result's link appear where a part of "Create account" was, so that
+  // a user who keeps clicking there would open it.
+  test.use({ viewport: { width: 1280, height: 370 } })
+
+  // Returns the place of "Create account", ready to be clicked. The keyboard brings it into view, so
+  // the page is scrolled while the form is shown.
+  async function fillAndReachCreate(page: Page) {
+    await fillIn(page)
+    await expect(field(page, 'terms')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(create(page)).toBeFocused()
+    await expect(create(page)).toBeInViewport({ ratio: 1 })
+    return boxOf(create(page))
+  }
+
+  test('repeated clicks on "Create account" don\'t open the link of the result', async ({
+    page,
+  }) => {
+    // First pass: where the button is, and where the result's link comes. It depends on the font, so
+    // no fixed point suits all.
+    await open(page)
+    const button = await fillAndReachCreate(page)
+    await page.keyboard.press('Enter')
+    await expectBusy(page)
+    await page.clock.runFor(WAIT)
+    await expectRegistered(page)
+    await expect(result(page)).toBeFocused()
+    const link = await boxOf(demoLink(page))
+    expect(await scrollY(page), 'scrollY after the result, first pass').toBe(0)
+
+    const left = Math.max(button.x, link.x)
+    const right = Math.min(button.x + button.width, link.x + link.width)
+    const top = Math.max(button.y, link.y)
+    const bottom = Math.min(button.y + button.height, link.y + link.height)
+    // At least 4 px each way, so that the middle is 2 px or more inside both boxes and rounding of
+    // the positions can't put the click beside one of them.
+    expect(
+      Math.min(right - left, bottom - top),
+      `the layout has changed: "Create account" ${JSON.stringify(button)} and "Sign in with the demo account" ${JSON.stringify(link)} share no usable area, so this test proves nothing`,
+    ).toBeGreaterThanOrEqual(4)
+    const point = { x: (left + right) / 2, y: (top + bottom) / 2 }
+
+    // Second pass, on a new form.
+    await page.reload()
+    await page.clock.pauseAt(T + 120_000)
+    await expectEmptyForm(page)
+    expect(
+      await fillAndReachCreate(page),
+      '"Create account" is not where it was before the reload, so the point is wrong',
+    ).toEqual(button)
+    await page.mouse.move(point.x, point.y)
+    // One series of clicks has a growing count; 1 starts a new series.
+    const click = async (clickCount: number) => {
+      await page.mouse.down({ clickCount })
+      await page.mouse.up({ clickCount })
+    }
+
+    await click(1)
+    await expectBusy(page)
+    for (const count of [2, 3]) {
+      await page.clock.runFor(300)
+      await click(count)
+      await expectBusy(page)
+    }
+    // Still the first request: the result comes 800 ms after the first click.
+    await page.clock.runFor(REQUEST - 600 - 1)
+    await expectBusy(page)
+    await page.clock.runFor(1)
+    await expectRegistered(page)
+    await expect(result(page)).toBeFocused()
+
+    const linkNow = await boxOf(demoLink(page))
+    const scrolled = await scrollY(page)
+    expect(
+      (await isOn(point, demoLink(page))) && scrolled === 0,
+      `the layout has changed: the next click at ${JSON.stringify(point)} misses "Sign in with the demo account" ${JSON.stringify(linkNow)}, or the page has scrolled (scrollY ${scrolled}), so this test proves nothing`,
+    ).toBe(true)
+
+    await click(4)
+    await page.clock.runFor(WAIT)
+    await expect(page).toHaveURL(/\/auth\/register$/)
+    await expect(heading(page, 'Register')).toBeVisible()
+    await expectRegistered(page)
+    await expect(result(page)).toBeFocused()
+
+    // A new click at the same point does open the link.
+    await click(1)
+    await expect(heading(page, 'Login')).toBeVisible()
+    await expect(page).toHaveURL(/\/auth\/login$/)
   })
 })
 
