@@ -321,6 +321,13 @@ test.describe('validation', () => {
     await expectNotSent(page, { repeat: MISMATCH }, 'repeat')
   })
 
+  test('rules and repeat: letter case is a difference', async ({ page }) => {
+    await open(page)
+    await fillIn(page, VALID, VALID.toLowerCase())
+    await submit(page)
+    await expectNotSent(page, { repeat: MISMATCH }, 'repeat')
+  })
+
   test('rules and repeat: a mismatch corrected in the first field', async ({ page }) => {
     await open(page)
     await fillIn(page, 'Abcdefg2', 'Abcdefg1')
