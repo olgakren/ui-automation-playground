@@ -398,8 +398,8 @@ test.describe('double-click', () => {
   // something else. On the button it would submit again, and on "Email" or its label focus would end
   // up right by itself.
   //
-  // Valid email: the answer's link appears where the left part of "Send link" was, so a user who
-  // keeps clicking would open it.
+  // Valid email: the answer's link appears where a part of "Send link" was, so a user who keeps
+  // clicking there would open it.
   for (const width of [1280, 320]) {
     test.describe(`${width} px wide`, () => {
       test.use({ viewport: { width, height: 720 } })
@@ -429,10 +429,40 @@ test.describe('double-click', () => {
       test(`repeated clicks on "Send link" don't open the link of the answer: ${width} px`, async ({
         page,
       }) => {
+        // First pass: where the button is, and where the answer's link comes. It depends on the font:
+        // in a wide one the text above the link takes one line more, so no fixed point suits all.
         await open(page)
+        const button = await boxOf(send(page))
         await email(page).fill(OTHER_EMAIL)
-        const { x, y } = await boxOf(send(page))
-        const point = { x: x + 40, y: y + 6 }
+        await submit(page)
+        await page.clock.runFor(WAIT)
+        await expectAnswered(page)
+        await expect(result(page)).toBeFocused()
+        const link = await boxOf(chooseLink(page))
+        expect(await scrollY(page), 'scrollY after the answer, first pass').toBe(0)
+
+        const left = Math.max(button.x, link.x)
+        const right = Math.min(button.x + button.width, link.x + link.width)
+        const top = Math.max(button.y, link.y)
+        const bottom = Math.min(button.y + button.height, link.y + link.height)
+        // At least 4 px each way, so that the middle is 2 px or more inside both boxes and rounding
+        // of the positions can't put the click beside one of them.
+        expect(
+          Math.min(right - left, bottom - top),
+          `the layout has changed: "Send link" ${JSON.stringify(button)} and "Choose a new password" ${JSON.stringify(link)} share no usable area, so this test proves nothing`,
+        ).toBeGreaterThanOrEqual(4)
+        const point = { x: (left + right) / 2, y: (top + bottom) / 2 }
+
+        // Second pass, on a new form.
+        await page.reload()
+        await page.clock.pauseAt(T + 120_000)
+        await expect(form(page)).toBeVisible()
+        await expect(result(page)).toHaveCount(0)
+        expect(
+          await boxOf(send(page)),
+          '"Send link" is not where it was before the reload, so the point is wrong',
+        ).toEqual(button)
+        await email(page).fill(OTHER_EMAIL)
         await page.mouse.move(point.x, point.y)
         // One series of clicks has a growing count; 1 starts a new series.
         const click = async (clickCount: number) => {
@@ -454,9 +484,11 @@ test.describe('double-click', () => {
         await expectAnswered(page)
         await expect(result(page)).toBeFocused()
 
+        const linkNow = await boxOf(chooseLink(page))
+        const scrolled = await scrollY(page)
         expect(
-          (await isOn(point, chooseLink(page))) && (await scrollY(page)) === 0,
-          'the layout has changed: the next click misses "Choose a new password", so this test proves nothing',
+          (await isOn(point, chooseLink(page))) && scrolled === 0,
+          `the layout has changed: the next click at ${JSON.stringify(point)} misses "Choose a new password" ${JSON.stringify(linkNow)}, or the page has scrolled (scrollY ${scrolled}), so this test proves nothing`,
         ).toBe(true)
 
         await click(4)
