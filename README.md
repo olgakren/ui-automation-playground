@@ -4,8 +4,6 @@ A free, public website for practicing UI test automation — forms, date pickers
 
 **Live site:** https://olgakren.github.io/ui-automation-playground/
 
-> Work in progress. Pages marked "Coming soon" are being built.
-
 ## Pages
 
 | Group    | Pages                                             |
