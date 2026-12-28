@@ -161,7 +161,7 @@ The order of phases 1–6 can change.
 - [ ] Check `node --version` (≥ 20) and `claude --version` in Terminal
 - [ ] First `git push` from the owner's Terminal
 - [ ] After the first push: **Settings → Pages → Source: GitHub Actions**
-- [ ] After the first push: **Settings → Branches → Add rule** for `main`: require a pull request + require status checks
+- [x] After the first push: **Settings → Branches → Add rule** for `main`: require a pull request + require status checks (settings checked by the owner on 2026-12-27)
 - [ ] Allow file deletion in the folder (a request will appear in the chat) — git doesn't work properly without it
 
 ## 13. Left to the builder
