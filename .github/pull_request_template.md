@@ -8,10 +8,7 @@
 
 ## Tests
 
-- [ ] `npm run lint`
-- [ ] `npm run typecheck`
-- [ ] `npm run check:tests`
-- [ ] `npm run test:e2e`
+- [ ] `npm run verify`
 - [ ] Timed stays-open / stays-closed / did-nothing assertions follow the clock procedure in `.claude/agents/test-writer.md` or meet every condition of its real-timers exception, and no delay or timeout that with its transition exceeds 1000 ms is hidden from the page (rule 8), or there are none
 
 New/changed test files:
@@ -23,6 +20,14 @@ New/changed test files:
 ## Testability changes → tests
 
 <!-- Rule 13: each change to existing code made for testability → the test → the assertions that fail without it. "None" if none. -->
+
+## Bug fixes → tests
+
+<!-- Rule 18: each fixed bug → the test → how it failed on the build without the fix. If no test can show the bug, say why. "None" if none. -->
+
+## Existing assertions removed or loosened
+
+<!-- Which, and why the task needs it. "None" if none. -->
 
 ## Testability findings / open questions
 

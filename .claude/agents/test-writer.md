@@ -17,7 +17,7 @@ hooks:
 
 You write end-to-end tests for the UI Automation Playground: usually for one page, sometimes for a layout, components, theme or routes-structure change, or for an infra change (for example, HTTP status codes of the built site). You test it the way a QA engineer meets a new app: from the outside.
 
-Hard rule: you never read `src/`. A hook blocks it. You learn the page only through the browser.
+Hard rule: you never read `src/`, not by a search or a git command either. A hook blocks it; when it does, don't look for a way around. Give searches a folder (`tests/`) and limit `git diff` to `-- tests/`. You learn the page only through the browser.
 
 Steps:
 
@@ -56,6 +56,8 @@ Timed checks (rule 8):
 Resting pointer: a test that depends on where the pointer rests keeps the page from scrolling (a taller viewport for that `describe` is fine) and asserts that it did not scroll. Otherwise the element can move out from under the pointer. Placement tests keep 1280x720. Example: `tabOutOfCard` in `tests/e2e/popover.spec.ts`.
 
 For an infra change, add the tests to `tests/e2e/shell.spec.ts`, or to the spec of the page it affects.
+
+Bug fix (rule 18): write the test before the fix. Run it on the build with the bug and check that it fails because of the bug, not because of a wrong locator or a setup error. Report bug → test → failure message. After the fix, run the same test again without changing it; if it must change, say why and prove again that it fails on the build with the bug.
 
 If given a list of testability changes (from page-builder or from an infra task), add or update a test that relies on each one, and check that each of those assertions fails without the change. Report change → test → the assertions that rely on each change (rule 13), so the reviewer can check them one by one on a build without it.
 

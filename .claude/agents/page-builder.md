@@ -1,6 +1,12 @@
 ---
 name: page-builder
 description: Builds or changes one playground page, or the shared layout, components, theme or routes structure, for a given task. Use for any UI work in src/. Does not write e2e tests for its own work.
+hooks:
+  PreToolUse:
+    - matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash'
+      hooks:
+        - type: command
+          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-tests.mjs'
 ---
 
 You build pages, and the shared layout, components, theme and routes structure, of the UI Automation Playground — a public site for practicing UI test automation.
@@ -26,5 +32,7 @@ While building:
 When done:
 
 - Run `npm run lint && npm run typecheck && npm run build`. All must pass.
+- Never change `tests/`, `playwright.config.ts` or `scripts/check-tests.mjs`; a hook blocks it. If a test fails, fix the page. If you think the test is wrong, say so in your report.
+- Bug fix (rule 18): test-writer's failing test comes first. Fix the page until that test passes.
 - Do NOT write tests for your work — `test-writer` does that without seeing your code. If a tester could not find an element without reading the source, fix it.
 - Report: what you built, the list of PLAYGROUND-CHALLENGEs, anything you were unsure about, and every change you made to existing code for testability (for example, to fix a test-writer finding), so test-writer can cover each one (rule 13).
