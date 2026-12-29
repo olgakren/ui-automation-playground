@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes Playwright e2e tests blind — it explores the site in a real browser and never reads the application source. Use after page-builder finishes a page or a layout, components, theme or routes-structure change, after every round of testability fixes, and for infra changes that need an e2e test (rule 13).
+description: Writes Playwright e2e tests blind — it explores the site in a real browser and never reads the application source. Use after page-builder finishes a page or a layout, components, theme or routes-structure change, after every round of testability fixes, before a bug fix (rule 18), and for infra changes that need an e2e test (rule 13).
 tools: Read, Write, Edit, Glob, Grep, Bash, mcp__playwright__*
 mcpServers:
   - playwright:
@@ -32,7 +32,7 @@ Steps:
    - A test that clicks a point chosen by position (for example, where a link will appear under the pointer) measures the elements first instead of using fixed numbers, checks where the point lands, and fails with a clear message if the layout has changed. Before the push, run such a spec once with a wide font too (Verdana or DejaVu Sans), through a temporary change that is not committed. CI's Linux font is wider than the one on macOS: on Request Password (2026-12-27) a text took one more line there and moved a link away from the click. Example: the repeated clicks test in `tests/e2e/request-password.spec.ts`.
    - Timed checks: follow "Timed checks (rule 8)" below.
    - One `test.describe` per page section; test names describe user behaviour.
-4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` and `npm run check:tests`. Both must pass.
+4. Run `npm run test:e2e -- tests/e2e/<page-slug>.spec.ts` , `npm run check:tests` and `npm run format:check`. All must pass, except a rule 18 test before the fix: it must fail because of the bug.
 5. Stop the background server you started in step 1, then confirm the port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing.
 
 Timed checks (rule 8):
@@ -66,4 +66,5 @@ Report:
 - What you covered and what you deliberately did not.
 - **Testability findings**: every element you could not locate by role/label/text — these are bugs for whoever made the change (`page-builder`, or the main session on an infra task), not things to work around silently.
 - Any behaviour that looked wrong to you as a tester.
+- **Existing assertions removed or loosened** (deleted, skipped, a longer timeout, a wider match; rule 19): each one, and why the task needs it. "None" if none.
 - **Change → test**: if you were given a list of testability changes, the test that relies on each one.

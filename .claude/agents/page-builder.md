@@ -31,8 +31,8 @@ While building:
 
 When done:
 
-- Run `npm run lint && npm run typecheck && npm run build`. All must pass.
+- Run `npm run lint && npm run format:check && npm run typecheck && npm run build`. All must pass.
 - Never change `tests/`, `playwright.config.ts` or `scripts/check-tests.mjs`; a hook blocks it. If a test fails, fix the page. If you think the test is wrong, say so in your report.
-- Bug fix (rule 18): test-writer's failing test comes first. Fix the page until that test passes.
+- Bug fix (rule 18): test-writer's failing test comes first. Fix the page until that test passes. Run it on your own port and a fresh build: `E2E_OWN_SERVER=1 E2E_PORT=$(( ${E2E_PORT:-4173} + 200 )) npm run test:e2e -- tests/e2e/<page-slug>.spec.ts`.
 - Do NOT write tests for your work — `test-writer` does that without seeing your code. If a tester could not find an element without reading the source, fix it.
 - Report: what you built, the list of PLAYGROUND-CHALLENGEs, anything you were unsure about, and every change you made to existing code for testability (for example, to fix a test-writer finding), so test-writer can cover each one (rule 13).

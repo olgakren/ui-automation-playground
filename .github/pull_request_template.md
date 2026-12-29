@@ -23,11 +23,11 @@ New/changed test files:
 
 ## Bug fixes → tests
 
-<!-- Rule 18: each fixed bug → the test → how it failed on the build without the fix. If no test can show the bug, say why. "None" if none. -->
+<!-- Rule 18: each fixed bug → the test (for a guard bug, the `check:hooks` case) → how it failed on the build without the fix. If no test can show the bug, say why. "None" if none. -->
 
 ## Existing assertions removed or loosened
 
-<!-- Which, and why the task needs it. "None" if none. -->
+<!-- Rule 19: which, and why the task needs it. "None" if none. -->
 
 ## Testability findings / open questions
 
