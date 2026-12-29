@@ -100,7 +100,8 @@ ui-automation-playground/
 ├── docs/
 │   ├── specs/                 # design documents
 │   ├── plans/                 # implementation plans of phases 0 and 2–6
-│   └── known-gaps.md          # what the owner accepted as it is
+│   ├── known-gaps.md          # what the owner accepted as it is
+│   └── exercises.md           # exercises for people who practise on the site
 ├── public/                    # files copied to the site as they are (the icon)
 ├── scripts/                   # serve-pages.mjs, check-tests.mjs, check-hooks.mjs
 ├── src/
@@ -132,6 +133,7 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 - test-writer and the reviewer read `docs/known-gaps.md` first and don't report what it lists as a finding, unless the task's own changes make a gap worse.
 - On every task, test-writer reports each existing assertion it removed or loosened and why; the PR lists them, and the reviewer blocks one without a reason that follows from the task (rule 19).
 - A library quirk may stay as a PLAYGROUND-CHALLENGE only when fixing it is unsafe or impossible (rule 4): page-builder says why in the challenge comment, the reviewer checks the reason, and the PR lists it. A library default kept on purpose is page design, not a quirk: its comment says so and why.
+- A task that adds, changes or removes a PLAYGROUND-CHALLENGE updates `docs/exercises.md` in the same PR (rule 4). The main session does it, not page-builder; the PR lists the exercises changed, and the reviewer checks them.
 - Timed stays-open / stays-closed / did-nothing assertions follow the clock procedure in `.claude/agents/test-writer.md` (rule 8); page-builder shows on the page any delay or timeout that with its transition exceeds 1000 ms, and the reviewer checks both. The only exception, for a "did nothing" check that depends on a library's own timer that `runFor` can't be timed to fire, is in the same procedure; the reviewer checks its conditions and that each such check fails on a throwaway build where the action does have an effect.
 - Every enabled interactive control is reachable by keyboard, and no challenge mark or "page design" note excuses one that isn't (rule 16); button names visible together in one overlay don't contain one another unless marked as a PLAYGROUND-CHALLENGE (rule 17): page-builder builds it so, the reviewer checks it.
 - Each role that serves the site uses its own port, derived from the session port (`E2E_PORT`, default 4173): test-writer the port itself, the reviewer's throwaway copy + 100, page-builder's own checks + 200. Details are in the agent files.
@@ -142,6 +144,8 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 **`CLAUDE.md`** — a numbered list of rules. Every new rule: short text + where it came from (date and what went wrong). We start with ~10 basic rules.
 
 **Hooks (Claude Code):** after every edit of a TypeScript file — `oxlint` on that file and `tsc` on the project, so the agent immediately sees what it broke. Two guards run before a tool call: `guard-blind.mjs` keeps test-writer out of `src/`, `guard-tests.mjs` keeps page-builder from changing tests. They catch slips and are not a sandbox; `npm run check:hooks` tests both.
+
+**`npm run check:tests`:** rules for tests that a linter can't check, and `docs/exercises.md`: every page has a section and every section a page, and every linked spec file and test exists.
 
 **CI (GitHub Actions, on every PR):** lint → format → typecheck → `check:tests` → `check:hooks` → Playwright tests on the production build. `npm run verify` runs the same checks locally, on its own server, and fails if the port is taken. If anything is red, the PR can't be merged (enforced by a branch protection rule on `main`).
 
