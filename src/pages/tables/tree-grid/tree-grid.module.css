@@ -4,13 +4,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Focus scrolls a row, or its button, only to the edge of the window. The margins keep it below
-   the site's fixed 60 px header and off the bottom edge. */
-.table tbody :is(tr, button) {
-  scroll-margin-top: 76px;
-  scroll-margin-bottom: 16px;
-}
-
 /* Inside the row: the scroll container cuts off anything outside its left and right edges. */
 .table tbody tr:focus-visible {
   outline: 2px solid var(--mantine-primary-color-filled);

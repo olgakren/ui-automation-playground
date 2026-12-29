@@ -1,10 +1,3 @@
-/* Focus scrolls a control only to the edge of the window. The margins keep it below the site's
-   fixed 60 px header and off the bottom edge. */
-.page :is(button, input, [role='slider']) {
-  scroll-margin-top: 76px;
-  scroll-margin-bottom: 16px;
-}
-
 /* Mantine lays the invisible input over the whole label, so Playwright could not click the label
    text: another element is in the way. Here it covers only the drawn switch, and lies above it, so
    that the input can be clicked too. */
