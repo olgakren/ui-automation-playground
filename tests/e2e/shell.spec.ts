@@ -481,6 +481,184 @@ test.describe('menu on a narrow screen', () => {
   })
 })
 
+// The link leads to another site, so no test clicks it: the attributes are what is checked.
+test.describe('exercises link in the header', () => {
+  const header = (page: Page) => page.getByRole('banner')
+  const exercisesLink = (page: Page) =>
+    header(page).getByRole('link', { name: 'Exercises (opens in a new tab)', exact: true })
+  const linkText = (page: Page) => exercisesLink(page).getByText('Exercises', { exact: true })
+
+  async function openAt(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('./')
+    await expect(heading(page, 'Dashboard')).toBeVisible()
+  }
+
+  for (const width of [1280, 390]) {
+    test(`at ${width} px, the link is named and opens the exercises in a new tab`, async ({
+      page,
+    }) => {
+      await openAt(page, width)
+      await expect(exercisesLink(page)).toHaveAccessibleName('Exercises (opens in a new tab)')
+      await expect(exercisesLink(page)).toHaveAttribute(
+        'href',
+        'https://github.com/olgakren/ui-automation-playground/blob/main/docs/exercises.md',
+      )
+      await expect(exercisesLink(page)).toHaveAttribute('target', '_blank')
+      await expect(exercisesLink(page)).toHaveAttribute('rel', 'noopener')
+    })
+  }
+
+  test('at 768 px, the link shows its text', async ({ page }) => {
+    await openAt(page, 768)
+    await expect(exercisesLink(page)).toBeVisible()
+    await expect(linkText(page)).toBeVisible()
+  })
+
+  // 767 px is the last width with the phone layout.
+  for (const width of [390, 767]) {
+    test(`at ${width} px, the link shows only its icon`, async ({ page }) => {
+      await openAt(page, width)
+      await expect(exercisesLink(page)).toBeVisible()
+      // CSS: the icon is decorative, without role, label or text.
+      await expect(exercisesLink(page).locator('svg')).toBeVisible()
+      // toBeHidden also passes when nothing matches, so the text has to be there first.
+      await expect(linkText(page)).toHaveCount(1)
+      await expect(linkText(page)).toBeHidden()
+    })
+  }
+
+  for (const width of [768, 390]) {
+    test(`at ${width} px, Tab reaches the link between the menu and theme buttons`, async ({
+      page,
+    }) => {
+      await openAt(page, width)
+      await sidebarToggle(page).focus()
+      await expect(sidebarToggle(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(exercisesLink(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: 'Toggle color scheme' })).toBeFocused()
+    })
+  }
+
+  type Area = { left: number; top: number; right: number; bottom: number }
+
+  /**
+   * The area an element takes on the screen: its box together with its content, line by line.
+   * Text that spills out of its box is not in boundingBox().
+   */
+  const paintedArea = (target: Locator) =>
+    target.evaluate((element) => {
+      type Rects = { getClientRects: () => Iterable<Area> }
+      type Doc = {
+        createRange: () => Rects & { selectNodeContents: (node: unknown) => void }
+      }
+      const content = (globalThis as unknown as { document: Doc }).document.createRange()
+      content.selectNodeContents(element)
+      const rects = [...(element as unknown as Rects).getClientRects(), ...content.getClientRects()]
+      return {
+        left: Math.min(...rects.map((rect) => rect.left)),
+        top: Math.min(...rects.map((rect) => rect.top)),
+        right: Math.max(...rects.map((rect) => rect.right)),
+        bottom: Math.max(...rects.map((rect) => rect.bottom)),
+      }
+    })
+
+  const describeArea = ({ left, top, right, bottom }: Area) =>
+    `x ${left.toFixed(1)} to ${right.toFixed(1)}, y ${top.toFixed(1)} to ${bottom.toFixed(1)}`
+
+  // The number of lines the site name takes depends on the font, so it is not checked.
+  for (const width of [390, 320]) {
+    test(`at ${width} px, the header's content fits without overlaps`, async ({ page }) => {
+      await openAt(page, width)
+      const items: { name: string; target: Locator }[] = [
+        { name: 'menu button', target: sidebarToggle(page) },
+        {
+          name: 'site name',
+          target: header(page).getByRole('heading', { name: 'UI Automation Playground' }),
+        },
+        { name: 'exercises link', target: exercisesLink(page) },
+        {
+          name: 'theme button',
+          target: header(page).getByRole('button', { name: 'Toggle color scheme' }),
+        },
+      ]
+      // A control added later must be measured too.
+      await expect(
+        header(page).getByRole('button').or(header(page).getByRole('link')),
+        'the controls in the header are the three measured here',
+      ).toHaveCount(3)
+
+      const bar = await header(page).boundingBox()
+      if (!bar) throw new Error('the header has no box')
+      expect(bar.x, "the header starts at the window's left edge").toBe(0)
+      expect(bar.width, 'the header is as wide as the window').toBe(width)
+
+      const areas: { name: string; area: Area }[] = []
+      for (const { name, target } of items) {
+        await expect(target).toBeVisible()
+        areas.push({ name, area: await paintedArea(target) })
+      }
+
+      // Soft: one run names every item that is out of place, not only the first.
+      for (const { name, area } of areas) {
+        const inside =
+          area.left >= bar.x &&
+          area.right <= bar.x + bar.width &&
+          area.top >= bar.y &&
+          area.bottom <= bar.y + bar.height
+        expect
+          .soft(
+            inside,
+            `${name} (${describeArea(area)}) is inside the ${bar.height} px high header`,
+          )
+          .toBe(true)
+      }
+      for (const [index, first] of areas.entries()) {
+        for (const second of areas.slice(index + 1)) {
+          const apart =
+            first.area.right <= second.area.left ||
+            second.area.right <= first.area.left ||
+            first.area.bottom <= second.area.top ||
+            second.area.bottom <= first.area.top
+          expect
+            .soft(
+              apart,
+              `${first.name} (${describeArea(first.area)}) and ${second.name} (${describeArea(second.area)}) don't overlap`,
+            )
+            .toBe(true)
+        }
+      }
+
+      const contentWidth = await page.evaluate(
+        () =>
+          (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } })
+            .document.documentElement.scrollWidth,
+      )
+      expect(contentWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(width)
+    })
+  }
+})
+
+test.describe('site icon', () => {
+  test('the icon the page links to answers 200 as an SVG', async ({ page }) => {
+    await page.goto('./')
+    // CSS: a <link> in the head is not shown, so it has no role, label or text.
+    const icon = page.locator('head link[rel~="icon"]')
+    await expect(icon).toHaveCount(1)
+    const href = await icon.getAttribute('href')
+    if (!href) throw new Error('the icon link has no address')
+
+    const address = new URL(href, page.url())
+    expect(address.origin, 'the icon is on this site').toBe(new URL(page.url()).origin)
+    const response = await page.request.get(address.href)
+    expect(response.status(), `status of ${href}`).toBe(200)
+    expect(response.headers()['content-type']).toContain('image/svg+xml')
+    expect(await response.text()).toContain('<svg')
+  })
+})
+
 // The test server answers like GitHub Pages (no SPA fallback), so these status codes are real.
 test.describe('HTTP status of direct visits', () => {
   test('every page in the sidebar answers 200 when opened directly', async ({ page }) => {
