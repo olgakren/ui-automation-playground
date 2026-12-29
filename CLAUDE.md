@@ -46,8 +46,8 @@ One task = one branch = one PR. Never commit to `main` directly.
 1. Every page lives in `src/pages/<group>/<page>/index.tsx` and is registered only in `src/routes.tsx`.
 2. A page's `h1` text equals its menu title in `src/routes.tsx`.
 3. No `data-testid` unless the task explicitly asks for it. Use roles, labels and visible text.
-4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR. A library quirk may be marked only when fixing it is unsafe or impossible; its comment says why it wasn't fixed. A library default the page keeps on purpose is page design, not a quirk: its comment says "page design" and why, and needs no fix reason.
-   _Why: 2026-12-18 — Datepicker: Mantine's Escape-only-inside-dropdown quirk had no rule for staying as a challenge; 2026-12-19 — its outside-month days, commented "kept by choice", were blocked as an unfixed quirk though they are page design._
+4. Every intentional difficulty for testers is marked `// PLAYGROUND-CHALLENGE: <what it trains>` and listed in the PR. A library quirk may be marked only when fixing it is unsafe or impossible; its comment says why it wasn't fixed. A library default the page keeps on purpose is page design, not a quirk: its comment says "page design" and why, and needs no fix reason. A task that adds, changes or removes a PLAYGROUND-CHALLENGE updates `docs/exercises.md` in the same PR; the main session does that update, not page-builder, so it is not against rule 10.
+   _Why: 2026-12-18 — Datepicker: Mantine's Escape-only-inside-dropdown quirk had no rule for staying as a challenge; 2026-12-19 — its outside-month days, commented "kept by choice", were blocked as an unfixed quirk though they are page design; 2026-12-29 — the new exercises are written from the challenges and would go stale without anyone noticing._
 5. No backend and no calls to external services. State lives in React state or `localStorage`.
 6. Everything in the repository is in English: UI text, comments, docs, commit messages.
 7. Tests never import from `src/`. _(enforced by `npm run check:tests`)_

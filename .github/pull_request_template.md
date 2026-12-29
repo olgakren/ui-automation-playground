@@ -17,6 +17,10 @@ New/changed test files:
 
 <!-- Intentional difficulties for testers, one per line. "None" if none. For a library quirk (rule 4), add why it wasn't fixed; for a library default kept on purpose, say it is page design and why. -->
 
+## Exercises updated
+
+<!-- Rule 4: for each PLAYGROUND-CHALLENGE added, changed or removed, the exercise in `docs/exercises.md` that was added, changed or removed with it. "None" if no challenge changed. -->
+
 ## Testability changes → tests
 
 <!-- Rule 13: each change to existing code made for testability → the test → the assertions that fail without it. "None" if none. -->

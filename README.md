@@ -4,6 +4,10 @@ A free, public website for practicing UI test automation — forms, date pickers
 
 **Live site:** https://olgakren.github.io/ui-automation-playground/
 
+## Practise
+
+Pick a page, read its task in [`docs/exercises.md`](docs/exercises.md) and write the test in your own project against the live site. If you are stuck, open the hint, and then compare your test with the solution.
+
 ## Pages
 
 | Group    | Pages                                             |
