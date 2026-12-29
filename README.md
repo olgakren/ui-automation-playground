@@ -16,7 +16,7 @@ A free, public website for practicing UI test automation — forms, date pickers
 | Tables   | Smart Table, Tree Grid                            |
 | Auth     | Login, Register, Request Password, Reset Password |
 
-Intentional difficulties (delays, dynamic content, tricky DOM) are marked in the source with `PLAYGROUND-CHALLENGE` comments.
+Intentional difficulties (delays, dynamic content, tricky DOM) are marked in the source with `PLAYGROUND-CHALLENGE` comments. What is known and accepted as it is, is listed in [`docs/known-gaps.md`](docs/known-gaps.md).
 
 ## Run locally
 
@@ -27,6 +27,7 @@ npm install
 npx playwright install chromium
 npm run dev        # http://localhost:5173/ui-automation-playground/
 npm run test:e2e   # the site's own e2e tests
+npm run verify     # all of CI's checks, the e2e tests included
 ```
 
 ## How this site is built
