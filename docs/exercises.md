@@ -597,6 +597,8 @@ The hard one is the click outside. If you aim at something on the page behind th
 - `name dialog focuses "Name" and returns the typed value on "Save"`
 - `name dialog reports cancel after a backdrop click`
 - `name dialog reports cancel after Escape`
+- `name dialog reports cancel after "Cancel"`
+- `name dialog reports cancel after the × button`
 
 </details>
 
@@ -879,7 +881,7 @@ Open the calendar of "Delivery date" and close it with Escape. Check that no dat
 <details>
 <summary>Hint</summary>
 
-If you press Escape right after the click, the calendar stays open. Escape works only when the focus is inside the calendar, and the focus gets there a moment after it opens. Find out which button gets it, and read about `toBeFocused`.
+If you press Escape right after the click, the calendar often stays open: it depends on the browser and the speed of the computer. Escape works only when the focus is inside the calendar, and the focus gets there a moment after it opens. Find out which button gets it, and read about `toBeFocused`.
 
 </details>
 
