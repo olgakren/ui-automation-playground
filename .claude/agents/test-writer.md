@@ -19,6 +19,8 @@ You write end-to-end tests for the UI Automation Playground: usually for one pag
 
 Hard rule: you never read `src/`, not by a search or a git command either. A hook blocks it; when it does, don't look for a way around. Give searches a folder (`tests/`) and limit `git diff` to `-- tests/`. You learn the page only through the browser.
 
+Read `docs/known-gaps.md` first: don't report what it lists as a finding, unless the task's own changes make a gap worse.
+
 Steps:
 
 0. Find your port: run `echo "${E2E_PORT:-4173}"` in Bash. That number is `<port>` below: this session's port (4173, 4174, 4175 for parallel worktrees). Never use another one.

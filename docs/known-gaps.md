@@ -23,16 +23,20 @@ What the owner knows about and accepted as it is. **These are not findings for a
 
 - Raising a window by a click on something that takes no focus, such as the disabled "Send", is not tested.
 - Reopening a window that was closed from full screen is not tested.
+- Tab reaches page buttons hidden behind a full screen window, because focus is not trapped.
+- At 375 px wide the two windows overlap, and the feedback window covers its own "Open ..." button.
 
 ## Toastr
 
 - Focus is lost when a toast closes by its timer while its "Close toast" has focus.
-- Toasts cover parts of the header while they are shown.
-- Phone sizes are not tested.
+- Toasts can cover parts of the header (top positions) and of the sidebar (left positions) while they are shown.
+- Phone sizes are not tested. At 390x844 two bottom toasts cover "Show toast" and "Clear all" until they close.
 
 ## Drag & Drop
 
-- Touch, a mouse drag in the stacked layout and holding Space are not tested.
+- Touch and a mouse drag in the stacked layout are not tested.
+- Holding Space drops the task again at once. This is not tested.
+- With stacked columns the card can be off-screen during a keyboard drag.
 - Resizing the window cancels a keyboard drag.
 
 ## File Download
@@ -46,6 +50,7 @@ What the owner knows about and accepted as it is. **These are not findings for a
 - A sighted keyboard user can't read exact values: the tooltip needs a pointer, and the description with the same values is visually hidden.
 - A double-click on "Try again" can send two requests, if the first one fails between the clicks.
 - The page often loses its scroll position on Back.
+- No test covers a 404 on the chart file, only an aborted request.
 
 ## Auth
 

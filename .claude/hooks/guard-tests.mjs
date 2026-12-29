@@ -6,6 +6,10 @@
 // - a whole-project search piped to xargs: grep -rl text . | xargs sed -i …
 // - git revert, git apply and git reset <commit> -- tests
 // - a fixer run on the whole project: npm run format, npx oxlint --fix
+// - a filter before xargs: find tests -name "*.ts" | sort | xargs rm
+// - find . -name "*.spec.ts" -delete, git clean -fd tests, git checkout -f, patch -p1 < x.patch,
+//   rm {tests,docs}/x
+// Wrongly blocked: git stash push src/routes.tsx; with `--` before the path it is allowed.
 import { existsSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { findStarts, gitCommand, insideXargs, parse, readSearch } from './shell-command.mjs'

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** each page task runs the CLAUDE.md workflow (page-builder → test-writer → testability round → reviewer → PR → rules-keeper). Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the five Overlays placeholders (Dialog, Window, Popover, Toastr, Tooltip) with real playground pages, each with its own e2e spec. Wave 1 ran in parallel worktrees; that proved impractical while agents need manual approvals, so for now we run one session at a time (see Order).
+**Goal:** Replace the five Overlays placeholders (Dialog, Window, Popover, Toastr, Tooltip) with real playground pages, each with its own e2e spec. Wave 1 ran in parallel worktrees; that proved impractical while agents need manual approvals, so for now we run one session at a time (see Order). _Note, 2026-12-29: parallel work was dropped for good, see section 15 of the design document._
 
 **Architecture:** Each page lives only in `src/pages/overlays/<page>/index.tsx` (helper components in the same folder) and is tested only in `tests/e2e/<page>.spec.ts`. Routes already exist in `src/routes.tsx`, and `shell.spec.ts` checks only h1 and URL, so no page task touches either. Two small infra tasks come first: a per-worktree test port, and the `@mantine/notifications` dependency for Toastr.
 
@@ -199,7 +199,7 @@ Verified in P2 (`@mantine/notifications` 9.9.1, 2026-12-21; source lines below, 
 
 ## Order and parallel worktrees
 
-**One session at a time for now.** Parallel sessions proved impractical while agents need manual approvals. The worktree and port instructions below stay for later.
+**One session at a time for now.** Parallel sessions proved impractical while agents need manual approvals. The worktree and port instructions below stay for later. _Note, 2026-12-29: parallel work was dropped for good, see section 15 of the design document._
 
 All five page tasks touch disjoint files, so they cannot conflict with each other. Constraints: P1 before any parallel run; P2 before Toastr; at most 3 sessions at once (design doc sections 10–11).
 

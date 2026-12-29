@@ -5,7 +5,15 @@
 // - paths in variables, loops, scripts and heredocs: for f in $(git ls-files); cat $(git ls-files)
 // - a filter before xargs: git ls-files | grep tsx | xargs cat
 // - commands that only list names: git ls-files, git diff --name-only, find . -name "*.tsx"
-// Wrongly blocked: a deleted file named without `--` (git diff main tests/old.spec.ts), rg -t md from the root.
+// - git paths with a wildcard: git diff main -- "*.tsx", git grep Dialog -- "*.tsx"
+// - a search from the root for a full file name: grep -rn Dialog . --include=index.tsx,
+//   find . -name routes.tsx | xargs cat
+// - a named folder or file after a wildcard: cat **/pages/**/*.tsx, cat */routes.tsx
+// - git log -L1,20:src/routes.tsx, git cat-file -p HEAD:src/routes.tsx, git whatchanged -p, cp -r . /tmp/x
+// Wrongly blocked:
+// - a deleted file named without `--` (git diff main tests/old.spec.ts), rg -t md from the root
+// - the Grep tool with `glob` but no `path`; the message says to set the path
+// - rg --files tests, sed -i '' 's/foo/src/' <spec>, a test title that contains a path such as src/logo
 import { existsSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { findStarts, gitCommand, insideXargs, parse, readSearch } from './shell-command.mjs'
