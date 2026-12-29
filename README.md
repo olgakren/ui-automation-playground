@@ -50,3 +50,9 @@ Every edit is linted and typechecked automatically, and a pull request can't be 
 ## Tech
 
 React, TypeScript, Vite, Mantine, React Router, Playwright. Hosted on GitHub Pages.
+
+## License
+
+The code is under the [MIT License](LICENSE).
+
+The set of pages is inspired by [ngx-admin](https://github.com/akveo/ngx-admin) (MIT); the code, texts and design are our own. The site icon comes from the [Vite](https://github.com/vitejs/vite) starter template (MIT, Copyright (c) 2019-present, VoidZero Inc. and Vite contributors).

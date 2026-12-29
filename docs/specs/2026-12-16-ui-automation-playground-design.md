@@ -112,6 +112,7 @@ ui-automation-playground/
 ├── tests/e2e/                 # <page>.spec.ts for each page, shell.spec.ts for the layout
 ├── playwright.config.ts
 ├── vite.config.ts             # build, with one .html file per route (section 3)
+├── LICENSE                    # MIT
 └── README.md
 ```
 
