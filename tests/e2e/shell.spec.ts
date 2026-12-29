@@ -268,12 +268,11 @@ test.describe('scroll position after a page change', () => {
 })
 
 test.describe('keyboard focus in a low window', () => {
-  const HEIGHT = 400
   // Free space above and below a control. The focus ring takes 4 px: a 2 px gap and a 2 px line.
   const RING = 4
   // Far more stops than any page has (the longest, Smart Table, has 37).
   const MAX_STOPS = 150
-  test.use({ viewport: { width: 1280, height: HEIGHT } })
+  test.use({ viewport: { width: 1280, height: 400 } })
 
   // CSS: "whatever has focus" has no role, label or text of its own.
   const focusedInMain = (page: Page) => page.getByRole('main').locator(':focus')
@@ -331,6 +330,8 @@ test.describe('keyboard focus in a low window', () => {
     if (!header) throw new Error('the header has no box')
     expect(header.y, 'the header is at the top').toBe(0)
     expect(header.height, 'the header has a height').toBeGreaterThan(0)
+    const windowHeight = page.viewportSize()?.height
+    if (!windowHeight) throw new Error('the window has no fixed size')
 
     const control = focusedInMain(page)
     const stops: string[] = []
@@ -354,8 +355,11 @@ test.describe('keyboard focus in a low window', () => {
         .soft(y, `${where}: too close to the header, or under it (it ends at ${header.height})`)
         .toBeGreaterThanOrEqual(header.height + RING)
       expect
-        .soft(bottom, `${where}: too close to the window's bottom edge (${HEIGHT}), or below it`)
-        .toBeLessThanOrEqual(HEIGHT - RING)
+        .soft(
+          bottom,
+          `${where}: too close to the window's bottom edge (${windowHeight}), or below it`,
+        )
+        .toBeLessThanOrEqual(windowHeight - RING)
     }
     expect(stops.length, 'controls visited in the main area').toBeGreaterThan(0)
   }
@@ -383,6 +387,28 @@ test.describe('keyboard focus in a low window', () => {
       await expect(endOfMenu(page)).toBeFocused()
     })
   }
+
+  test('with a larger browser font, Shift+Tab keeps every control clear of the taller header', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await openPage(page, { group: 'Overlays', title: 'Tooltip', path: 'overlays/tooltip' })
+    const headerHeight = async () => (await page.getByRole('banner').boundingBox())?.height ?? 0
+    const usual = await headerHeight()
+    expect(usual, 'the header has a height').toBeGreaterThan(0)
+
+    // The browser's default is 16 px, and the header's height follows it.
+    await page.addStyleTag({ content: 'html { font-size: 24px }' })
+    await expect
+      .poll(headerHeight, { message: 'the header grows with the font' })
+      .toBeCloseTo((usual * 24) / 16, 0)
+    await settle(page)
+    await expect(nothing(page)).toBeFocused()
+    expect(await scrollTop(page), 'the walk starts at the top of the page').toBe(0)
+
+    await walk(page, 'Shift+Tab')
+    await expect(endOfMenu(page)).toBeFocused()
+  })
 })
 
 test.describe('menu on a narrow screen', () => {

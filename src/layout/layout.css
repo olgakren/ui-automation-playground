@@ -1,6 +1,7 @@
-/* Focus scrolls a control only to the edge of the window. This keeps it below the fixed 60 px
-   header, and off the bottom edge, with a 16 px gap that leaves room for its focus ring. */
+/* Focus scrolls a control only to the edge of the window. This keeps it below the fixed header
+   (60 px), and off the bottom edge, with a 16 px gap that leaves room for its focus ring.
+   In rem, like the header's height, so the padding grows with it in a larger browser font. */
 html {
-  scroll-padding-top: 76px;
-  scroll-padding-bottom: 16px;
+  scroll-padding-top: 4.75rem;
+  scroll-padding-bottom: 1rem;
 }
