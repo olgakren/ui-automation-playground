@@ -145,6 +145,8 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 
 **Hooks (Claude Code):** after every edit of a TypeScript file — `oxlint` on that file and `tsc` on the project, so the agent immediately sees what it broke. Two guards run before a tool call: `guard-blind.mjs` keeps test-writer out of `src/`, `guard-tests.mjs` keeps page-builder from changing tests. They catch slips and are not a sandbox; `npm run check:hooks` tests both.
 
+**`npm run check:tests`:** rules for tests that a linter can't check, and `docs/exercises.md`: every page has a section and every section a page, and every linked spec file and test exists.
+
 **CI (GitHub Actions, on every PR):** lint → format → typecheck → `check:tests` → `check:hooks` → Playwright tests on the production build. `npm run verify` runs the same checks locally, on its own server, and fails if the port is taken. If anything is red, the PR can't be merged (enforced by a branch protection rule on `main`).
 
 **Deploy (on every push to `main`):** build → publish to GitHub Pages.

@@ -8,6 +8,10 @@ What the owner knows about and accepted as it is. **These are not findings for a
 - A tall text area can stay partly below the window's edge when it is reached with Tab ("Message" on Form Layouts at 1280x720).
 - No test checks that the first Shift+Tab lands on the page's last control.
 
+## Exercises
+
+- `check:tests` checks the pages, spec files and test names in [`docs/exercises.md`](exercises.md), but not the text that a task or hint quotes from a page. That text can go stale when the page changes.
+
 ## Layout
 
 - Focus drops to `body` when a desktop window is narrowed while a menu link has focus.
