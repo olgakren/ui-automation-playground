@@ -12,7 +12,8 @@ if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) {
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
+  // Always, not only in CI: with a leftover `test.only`, a local run would pass on that one test.
+  forbidOnly: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -26,7 +27,9 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npm run serve:pages -- --port ${PORT}`,
     url: `http://localhost:${PORT}/ui-automation-playground/`,
-    reuseExistingServer: !process.env.CI,
+    // `npm run verify` sets E2E_OWN_SERVER: a server already on the port may serve an old build,
+    // so the run fails there instead of reusing it.
+    reuseExistingServer: !process.env.CI && !process.env.E2E_OWN_SERVER,
     timeout: 120_000,
   },
 })
