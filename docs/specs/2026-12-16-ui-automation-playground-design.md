@@ -16,7 +16,7 @@ Two goals, equally important:
 - Cover every type of check listed in section 5.
 - The site is deployed online automatically after every merge to `main`.
 - Every page has its own Playwright tests in this repository (the site tests itself).
-- An agent workflow that can run several tasks in parallel.
+- An agent workflow that can run several tasks in parallel. _Tried in phase 2, then dropped for one task at a time: see section 15._
 
 **Non-goals**
 
@@ -91,17 +91,26 @@ ui-automation-playground/
 ├── CLAUDE.md                  # project rules for all agents
 ├── .claude/
 │   ├── agents/                # agent roles (section 8)
-│   └── settings.json          # hooks
+│   ├── hooks/                 # check after every edit, two agent guards (section 9)
+│   └── settings.json          # turns on the check after every edit; the agent files turn on the guards
 ├── .github/
 │   ├── workflows/ci.yml       # checks on every PR
 │   ├── workflows/deploy.yml   # deploy to GitHub Pages from main
 │   └── pull_request_template.md   # agent report format
-├── docs/specs/                # design documents
+├── docs/
+│   ├── specs/                 # design documents
+│   ├── plans/                 # implementation plans of phases 0 and 2–6
+│   └── known-gaps.md          # what the owner accepted as it is
+├── public/                    # files copied to the site as they are (the icon)
+├── scripts/                   # serve-pages.mjs, check-tests.mjs, check-hooks.mjs
 ├── src/
-│   ├── layout/                # header, menu, theme
+│   ├── routes.tsx             # the single list of pages
+│   ├── theme.ts               # Mantine theme
+│   ├── layout/                # header, menu, theme switch
 │   └── pages/<group>/<page>/  # one folder per page
-├── tests/e2e/<page>.spec.ts   # tests for each page
+├── tests/e2e/                 # <page>.spec.ts for each page, shell.spec.ts for the layout
 ├── playwright.config.ts
+├── vite.config.ts             # build, with one .html file per route (section 3)
 └── README.md
 ```
 
@@ -120,6 +129,7 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 - **Infra task** (a task that changes no UI: build, deploy, test server, config, dependencies): the main session makes the change itself → test-writer adds a test for each listed testability change → (testability findings → main session fixes → test-writer) → reviewer → PR.
 - **Bug fix** (rule 18): test-writer writes a test that fails because of the bug → page-builder (or the main session on an infra task) fixes it without changing the test → test-writer runs it again → reviewer checks that it fails without the fix → PR. For a guard bug, the main session adds a failing `check:hooks` case first, then fixes the guard.
 - **Before every review** the main session runs `npm run verify` (rule 9).
+- test-writer and the reviewer read `docs/known-gaps.md` first and don't report what it lists as a finding, unless the task's own changes make a gap worse.
 - On every task, test-writer reports each existing assertion it removed or loosened and why; the PR lists them, and the reviewer blocks one without a reason that follows from the task (rule 19).
 - A library quirk may stay as a PLAYGROUND-CHALLENGE only when fixing it is unsafe or impossible (rule 4): page-builder says why in the challenge comment, the reviewer checks the reason, and the PR lists it. A library default kept on purpose is page design, not a quirk: its comment says so and why.
 - Timed stays-open / stays-closed / did-nothing assertions follow the clock procedure in `.claude/agents/test-writer.md` (rule 8); page-builder shows on the page any delay or timeout that with its transition exceeds 1000 ms, and the reviewer checks both. The only exception, for a "did nothing" check that depends on a library's own timer that `runFor` can't be timed to fire, is in the same procedure; the reviewer checks its conditions and that each such check fails on a throwaway build where the action does have an effect.
@@ -139,7 +149,7 @@ The main Claude Code session is the orchestrator: it takes a task from the proje
 
 ## 10. Parallel work
 
-**For now we run one session at a time.** Parallel sessions proved impractical in phase 2, Wave 1, while agents still need manual approvals. The instructions below stay for when we return to parallel work.
+**The project runs one task at a time.** Parallel sessions were tried in phase 2, Wave 1, and dropped, because approving several sessions at once was unmanageable (section 15). The setup used there is kept below as a record; the test port (`E2E_PORT`) still works this way.
 
 Each parallel task is a separate branch in a separate `git worktree` (a separate folder) with its own Claude Code session, so sessions don't interfere. Each parallel session is launched with its own e2e test port, e.g. `E2E_PORT=4174 claude` (4173, 4174, 4175); its agents inherit it, so its tests never run against another worktree's server. Each worktree runs `npm ci` first (`node_modules` is per folder). Each session ends with a PR whose description follows the report template: what was done, which tests, what didn't work, which new rules are proposed. The project owner reads the reports and merges.
 
@@ -150,7 +160,7 @@ Each parallel task is a separate branch in a separate `git worktree` (a separate
 | 0     | Skeleton: Vite/React, header, menu, theme, routing, empty pages; agents, `CLAUDE.md`, hooks, CI, deploy; first deploy online — done | Claude in chat (foundation)                                 |
 | 1     | Forms (Form Layouts, Datepicker) — done                                                                                             | Owner + agents (first practice, one task at a time)         |
 | 2     | Overlays (5 pages) — done                                                                                                           | Wave 1 in parallel, then one session at a time (section 10) |
-| 3     | Extra (Calendar, Drag & Drop, File Download) — done                                                                                 | one session at a time for now (section 10)                  |
+| 3     | Extra (Calendar, Drag & Drop, File Download) — done                                                                                 | one session at a time (section 10)                          |
 | 4     | Tables — done                                                                                                                       |                                                             |
 | 5     | Charts + Dashboard — done                                                                                                           |                                                             |
 | 6     | Auth — done                                                                                                                         |                                                             |
@@ -161,12 +171,43 @@ The order of phases 1–6 can change.
 
 - [x] Local folder connected to the chat
 - [x] Empty public repository on GitHub
-- [ ] Check `node --version` (≥ 20) and `claude --version` in Terminal
-- [ ] First `git push` from the owner's Terminal
-- [ ] After the first push: **Settings → Pages → Source: GitHub Actions**
+- [x] Check `node --version` (≥ 20) and `claude --version` in Terminal (24.22.0 and 2.1.358 on 2026-12-29)
+- [x] First `git push` from the owner's Terminal
+- [x] After the first push: **Settings → Pages → Source: GitHub Actions**
 - [x] After the first push: **Settings → Branches → Add rule** for `main`: require a pull request + require status checks (settings checked by the owner on 2026-12-27)
-- [ ] Allow file deletion in the folder (a request will appear in the chat) — git doesn't work properly without it
+- [x] ~~Allow file deletion in the folder (a request will appear in the chat)~~ — no longer needed: it belonged to the first setup in the chat
 
 ## 13. Left to the builder
 
 Exact colors, fonts, placeholder texts, data for tables and charts, the specific intentional difficulties on each page (within section 5 and the anti-goals), library versions.
+
+## 14. Definition of done
+
+Confirmed by the owner on 2026-12-29. The project is done when:
+
+- [x] All 18 pages are online and covered by e2e tests (on 2026-12-29 each live page answered 200, and each has its own spec).
+- [x] A PR with a red CI can't be merged into `main` (branch protection, for administrators too).
+- [x] Focus stays clear of the header (#55), and the PR that adds this section is merged. This text reaches `main` only with that merge, so on `main` the item is true.
+- [x] Known gaps are written down in [`docs/known-gaps.md`](../known-gaps.md).
+- [x] Other ideas are in the backlog (section 16) and don't block completion.
+
+## 15. Decisions after phase 6
+
+**Code splitting per page: rejected.** Tried in a prototype on 2026-12-29.
+
+- JS and CSS for one page drop from about 310 to 210–240 KB (gzip).
+- On a fast mobile connection the page appeared later in that prototype, 0.66 s instead of 0.46 s, because React holds back a suspended page for about 0.3 s. On a slow one it took 1.6–1.9 s instead of 1.9 s.
+- Even without that delay, a page file that fails to load after a deploy would need its own error handling.
+- ECharts and jsPDF already load on demand.
+
+So the build's warning about chunks larger than 500 kB is expected.
+
+**Parallel agent work: dropped.** This goal from section 2 was tried in phase 2, then replaced by one task at a time, because approving several sessions at once was unmanageable. This is a conclusion, not unfinished work.
+
+## 16. Backlog
+
+Optional ideas. None of them blocks completion (section 14).
+
+- A separate `document.title` for every page. Now all pages have the same one.
+- A check in `scripts/check-tests.mjs` that `runFor` is never used without `clock.install` before `goto` (rule 8).
+- An automatic check for `data-testid` (rule 3).

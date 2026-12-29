@@ -22,7 +22,7 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 
 - `src/routes.tsx` — the single list of pages. Router and sidebar are both built from it.
 - `src/pages/<group>/<page>/index.tsx` — one folder per page.
-- `src/layout/` — header, sidebar, theme toggle. `src/components/` — shared pieces.
+- `src/layout/` — header, sidebar, theme toggle. Shared components go to `src/components/`; create the folder when the first one is needed.
 - `tests/e2e/<page>.spec.ts` — e2e tests, one file per page. `shell.spec.ts` covers the layout.
 - `.claude/agents/` — agent roles. `.claude/hooks/` — automatic checks.
 
@@ -35,7 +35,7 @@ Design: `docs/specs/2026-12-16-ui-automation-playground-design.md`. Read it befo
 5. Open a PR using `.github/pull_request_template.md` as the report.
 6. Mistakes worth remembering → **rules-keeper** adds a rule below.
 
-Bug fix (rule 18): **test-writer** first writes a test that fails because of the bug, then the usual maker fixes it (rule 14), then test-writer runs the test again → steps 4–6 as above.
+Bug fix (rule 18): **test-writer** first writes a test that fails because of the bug, then the usual maker fixes it (rule 14), then test-writer runs the test again → steps 4–6 as above. A bug in a guard (`.claude/hooks/`) goes to the main session: it first adds a failing `check:hooks` case, then fixes the guard → steps 4–6 as above.
 
 Layout, components, theme and routes-structure tasks follow steps 1–6 like pages. Infra task (changes no UI: build, deploy, test server, config, dependencies — rule 14): the main session makes the change → **test-writer** adds a test for each listed testability change → findings → main session fixes → back to test-writer → steps 4–6 as above.
 
