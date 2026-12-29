@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // Every page that phase 0 ships, as a user sees it in the sidebar.
 const menu: { group: string | null; title: string; path: string }[] = [
@@ -265,6 +265,124 @@ test.describe('scroll position after a page change', () => {
       expect(await scrollTop(page), 'focusing the heading does not scroll').toBe(scrolled)
     })
   })
+})
+
+test.describe('keyboard focus in a low window', () => {
+  const HEIGHT = 400
+  // Free space above and below a control. The focus ring takes 4 px: a 2 px gap and a 2 px line.
+  const RING = 4
+  // Far more stops than any page has (the longest, Smart Table, has 37).
+  const MAX_STOPS = 150
+  test.use({ viewport: { width: 1280, height: HEIGHT } })
+
+  // CSS: "whatever has focus" has no role, label or text of its own.
+  const focusedInMain = (page: Page) => page.getByRole('main').locator(':focus')
+  // The last control before the page's own ones. Role locators skip the links of collapsed groups.
+  const endOfMenu = (page: Page) =>
+    mainMenu(page).getByRole('link').or(mainMenu(page).getByRole('button')).last()
+
+  // The paused clock makes the walk repeatable: a hover card or tooltip that opens on focus is open
+  // (or closed) before the next key, and "today" in the calendars is always the same day.
+  async function openPage(page: Page, { title, path }: (typeof menu)[number]) {
+    await page.clock.install({ time: T })
+    await page.goto(path)
+    await expect(heading(page, title)).toBeVisible()
+    if (title === 'Charts') {
+      // CSS: the drawings are aria-hidden, without role, label or text. The charts load in a script
+      // of their own and draw nothing on a paused clock, so this comes before pauseAt.
+      const drawings = page.getByRole('main').getByRole('img').locator('svg, canvas')
+      await expect(drawings).toHaveCount(3)
+    }
+    await page.clock.pauseAt(T + 60_000)
+    await settle(page)
+  }
+
+  /** The focused control as a user would name it, e.g. `button "Sign in"`. */
+  async function describeControl(control: Locator) {
+    const [firstLine] = (await control.ariaSnapshot()).split('\n')
+    return firstLine.replace(/^- /, '').replace(/:$/, '')
+  }
+
+  /** The box of what a user sees of the control. */
+  async function visibleBox(control: Locator, name: string) {
+    const isSeen = (target: Locator) =>
+      target.evaluate((element) =>
+        (element as unknown as { checkVisibility: (options: object) => boolean }).checkVisibility({
+          opacityProperty: true,
+          visibilityProperty: true,
+        }),
+      )
+    // XPath: a switch is a transparent input, and the track drawn for it is the element next to it,
+    // which is aria-hidden and has no text.
+    const seen = (await isSeen(control))
+      ? control
+      : control.locator('xpath=following-sibling::*[1]')
+    expect(await isSeen(seen), `${name}: the test can't tell what a user sees of it`).toBe(true)
+    const box = await seen.boundingBox()
+    if (!box) throw new Error(`${name} has no box`)
+    // A hidden 1 px input would pass every check of its position.
+    expect(Math.min(box.width, box.height), `${name}: size of what is seen`).toBeGreaterThan(10)
+    return box
+  }
+
+  /** Presses `key` until focus leaves the main area and checks the position at every stop. */
+  async function walk(page: Page, key: 'Tab' | 'Shift+Tab') {
+    const header = await page.getByRole('banner').boundingBox()
+    if (!header) throw new Error('the header has no box')
+    expect(header.y, 'the header is at the top').toBe(0)
+    expect(header.height, 'the header has a height').toBeGreaterThan(0)
+
+    const control = focusedInMain(page)
+    const stops: string[] = []
+    for (;;) {
+      await page.keyboard.press(key)
+      await settle(page)
+      if ((await control.count()) === 0) break
+
+      const name = await describeControl(control)
+      stops.push(name)
+      expect(
+        stops.length,
+        `${key} never leaves the main area; the last stops: ${stops.slice(-5).join(', ')}`,
+      ).toBeLessThanOrEqual(MAX_STOPS)
+
+      const { y, height } = await visibleBox(control, name)
+      const bottom = y + height
+      const where = `stop ${stops.length}, ${name}, is at y ${y.toFixed(1)} to ${bottom.toFixed(1)}`
+      // Soft: one run names every control that is hidden, not only the first.
+      expect
+        .soft(y, `${where}: too close to the header, or under it (it ends at ${header.height})`)
+        .toBeGreaterThanOrEqual(header.height + RING)
+      expect
+        .soft(bottom, `${where}: too close to the window's bottom edge (${HEIGHT}), or below it`)
+        .toBeLessThanOrEqual(HEIGHT - RING)
+    }
+    expect(stops.length, 'controls visited in the main area').toBeGreaterThan(0)
+  }
+
+  for (const item of menu) {
+    test(`Tab through "${item.title}" keeps every control in sight`, async ({ page }) => {
+      await openPage(page, item)
+      await endOfMenu(page).focus()
+      await expect(endOfMenu(page)).toBeFocused()
+      await settle(page)
+      expect(await scrollTop(page), 'the walk starts at the top of the page').toBe(0)
+
+      await walk(page, 'Tab')
+      // The page's last control is the document's last one, so focus goes to the browser itself.
+      // CSS: "nothing has focus" has no role or label; <body> doesn't count as focused then.
+      await expect(page.locator(':focus')).toHaveCount(0)
+    })
+
+    test(`Shift+Tab through "${item.title}" keeps every control in sight`, async ({ page }) => {
+      await openPage(page, item)
+      // With nothing focused, the first Shift+Tab goes to the document's last control.
+      await expect(nothing(page)).toBeFocused()
+
+      await walk(page, 'Shift+Tab')
+      await expect(endOfMenu(page)).toBeFocused()
+    })
+  }
 })
 
 test.describe('menu on a narrow screen', () => {

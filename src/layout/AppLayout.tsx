@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from 'react'
 
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
+import './layout.css'
 
 const SIDEBAR_WIDTH = 260
 const SIDEBAR_COLLAPSED_WIDTH = 72
