@@ -5,3 +5,38 @@ html {
   scroll-padding-top: 4.75rem;
   scroll-padding-bottom: 1rem;
 }
+
+/* On a phone the description goes under the site name, and on narrow phones (up to about 375 px) it
+   may take two lines. The header is only 60 px high, so the text is small and its lines are tight
+   to fit all of that. */
+.site-title {
+  min-width: 0;
+}
+
+.site-title h2 {
+  font-size: clamp(0.75rem, calc(7.5vw - 0.75rem), 1rem);
+  line-height: 1.2;
+}
+
+.site-title p {
+  margin-top: 0.125rem;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+@media (min-width: 48em) {
+  .site-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--mantine-spacing-sm);
+  }
+
+  .site-title h2 {
+    font-size: var(--mantine-h4-font-size);
+  }
+
+  .site-title p {
+    margin-top: 0;
+    font-size: var(--mantine-font-size-sm);
+  }
+}

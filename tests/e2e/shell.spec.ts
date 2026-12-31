@@ -481,18 +481,105 @@ test.describe('menu on a narrow screen', () => {
   })
 })
 
+const header = (page: Page) => page.getByRole('banner')
+const siteName = (page: Page) =>
+  header(page).getByRole('heading', { name: 'UI Automation Playground' })
+const DESCRIPTION = 'A practice website for UI test automation'
+const siteDescription = (page: Page) => header(page).getByText(DESCRIPTION, { exact: true })
+
+async function openAt(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 844 })
+  await page.goto('./')
+  await expect(heading(page, 'Dashboard')).toBeVisible()
+}
+
+type Area = { left: number; top: number; right: number; bottom: number }
+
+/**
+ * The area an element takes on the screen: its box together with its content, line by line.
+ * Text that spills out of its box is not in boundingBox().
+ */
+const paintedArea = (target: Locator) =>
+  target.evaluate((element) => {
+    type Rects = { getClientRects: () => Iterable<Area> }
+    type Doc = {
+      createRange: () => Rects & { selectNodeContents: (node: unknown) => void }
+    }
+    const content = (globalThis as unknown as { document: Doc }).document.createRange()
+    content.selectNodeContents(element)
+    const rects = [...(element as unknown as Rects).getClientRects(), ...content.getClientRects()]
+    return {
+      left: Math.min(...rects.map((rect) => rect.left)),
+      top: Math.min(...rects.map((rect) => rect.top)),
+      right: Math.max(...rects.map((rect) => rect.right)),
+      bottom: Math.max(...rects.map((rect) => rect.bottom)),
+    }
+  })
+
+const describeArea = ({ left, top, right, bottom }: Area) =>
+  `x ${left.toFixed(1)} to ${right.toFixed(1)}, y ${top.toFixed(1)} to ${bottom.toFixed(1)}`
+
+test.describe('site description', () => {
+  async function measure(page: Page) {
+    await expect(siteName(page)).toBeVisible()
+    await expect(siteDescription(page)).toBeVisible()
+    const name = await paintedArea(siteName(page))
+    const description = await paintedArea(siteDescription(page))
+    const where = `description (${describeArea(description)}), site name (${describeArea(name)})`
+    return { name, description, where }
+  }
+
+  // 768 px is the first width with the desktop layout, 767 px the last one with the phone layout.
+  for (const width of [1280, 768]) {
+    test(`at ${width} px, the description is to the right of the site name`, async ({ page }) => {
+      await openAt(page, width)
+      const { name, description, where } = await measure(page)
+      expect(
+        description.left,
+        `the description starts after the site name ends: ${where}`,
+      ).toBeGreaterThanOrEqual(name.right)
+      expect(
+        description.top < name.bottom && name.top < description.bottom,
+        `the description and the site name are in one row: ${where}`,
+      ).toBe(true)
+    })
+  }
+
+  for (const width of [767, 390, 320]) {
+    test(`at ${width} px, the description is under the site name`, async ({ page }) => {
+      await openAt(page, width)
+      const { name, description, where } = await measure(page)
+      expect(
+        description.top,
+        `the description starts below the site name: ${where}`,
+      ).toBeGreaterThanOrEqual(name.bottom)
+      expect(
+        description.left < name.right && name.left < description.right,
+        `the description and the site name are in one column: ${where}`,
+      ).toBe(true)
+    })
+  }
+
+  for (const { title, path } of [
+    { title: 'Dashboard', path: './' },
+    { title: 'Form Layouts', path: 'forms/layouts' },
+  ]) {
+    test(`"${title}" has one meta description`, async ({ page }) => {
+      await page.goto(path)
+      await expect(heading(page, title)).toBeVisible()
+      // CSS: a <meta> is not shown, so it has no role, label or text.
+      const meta = page.locator('meta[name="description"]')
+      await expect(meta).toHaveCount(1)
+      await expect(meta).toHaveAttribute('content', DESCRIPTION)
+    })
+  }
+})
+
 // The link leads to another site, so no test clicks it: the attributes are what is checked.
 test.describe('exercises link in the header', () => {
-  const header = (page: Page) => page.getByRole('banner')
   const exercisesLink = (page: Page) =>
     header(page).getByRole('link', { name: 'Exercises (opens in a new tab)', exact: true })
   const linkText = (page: Page) => exercisesLink(page).getByText('Exercises', { exact: true })
-
-  async function openAt(page: Page, width: number) {
-    await page.setViewportSize({ width, height: 844 })
-    await page.goto('./')
-    await expect(heading(page, 'Dashboard')).toBeVisible()
-  }
 
   for (const width of [1280, 390]) {
     test(`at ${width} px, the link is named and opens the exercises in a new tab`, async ({
@@ -542,42 +629,14 @@ test.describe('exercises link in the header', () => {
     })
   }
 
-  type Area = { left: number; top: number; right: number; bottom: number }
-
-  /**
-   * The area an element takes on the screen: its box together with its content, line by line.
-   * Text that spills out of its box is not in boundingBox().
-   */
-  const paintedArea = (target: Locator) =>
-    target.evaluate((element) => {
-      type Rects = { getClientRects: () => Iterable<Area> }
-      type Doc = {
-        createRange: () => Rects & { selectNodeContents: (node: unknown) => void }
-      }
-      const content = (globalThis as unknown as { document: Doc }).document.createRange()
-      content.selectNodeContents(element)
-      const rects = [...(element as unknown as Rects).getClientRects(), ...content.getClientRects()]
-      return {
-        left: Math.min(...rects.map((rect) => rect.left)),
-        top: Math.min(...rects.map((rect) => rect.top)),
-        right: Math.max(...rects.map((rect) => rect.right)),
-        bottom: Math.max(...rects.map((rect) => rect.bottom)),
-      }
-    })
-
-  const describeArea = ({ left, top, right, bottom }: Area) =>
-    `x ${left.toFixed(1)} to ${right.toFixed(1)}, y ${top.toFixed(1)} to ${bottom.toFixed(1)}`
-
-  // The number of lines the site name takes depends on the font, so it is not checked.
-  for (const width of [390, 320]) {
+  // How many lines the site name and the description take depends on the font, so it is not checked.
+  for (const width of [768, 390, 320]) {
     test(`at ${width} px, the header's content fits without overlaps`, async ({ page }) => {
       await openAt(page, width)
       const items: { name: string; target: Locator }[] = [
         { name: 'menu button', target: sidebarToggle(page) },
-        {
-          name: 'site name',
-          target: header(page).getByRole('heading', { name: 'UI Automation Playground' }),
-        },
+        { name: 'site name', target: siteName(page) },
+        { name: 'description', target: siteDescription(page) },
         { name: 'exercises link', target: exercisesLink(page) },
         {
           name: 'theme button',

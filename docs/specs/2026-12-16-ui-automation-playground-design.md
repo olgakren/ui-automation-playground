@@ -51,7 +51,7 @@ Two goals, equally important:
 
 ## 5. Pages
 
-Left sidebar menu with groups + header (site name, link to the exercises on GitHub, light/dark theme switch, sidebar collapse button).
+Left sidebar menu with groups + header (site name, short description, link to the exercises on GitHub, light/dark theme switch, sidebar collapse button).
 
 | Group    | Page                                                     | What it exercises                                                                                                                                     |
 | -------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
