@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Button, Group, Title } from '@mantine/core'
+import { ActionIcon, Box, Button, Group, Text, Title } from '@mantine/core'
 import { IconListCheck, IconMenu2 } from '@tabler/icons-react'
 
 import { ThemeToggle } from './ThemeToggle'
@@ -12,11 +12,12 @@ type HeaderProps = {
 }
 
 // "sm" is the breakpoint where AppLayout turns the menu into a drawer. Below it the site name is
-// smaller and the exercises link shows only its icon, so that everything fits on a phone.
+// smaller, the description goes under it (both in layout.css) and the exercises link shows only its
+// icon, so that everything fits on a phone.
 export function Header({ sidebarOpened, onToggleSidebar }: HeaderProps) {
   return (
-    <Group h="100%" px="md" gap="xs" justify="space-between" wrap="nowrap">
-      <Group gap="sm" wrap="nowrap" miw={0}>
+    <Group h="100%" px={{ base: 'xs', sm: 'md' }} gap="xs" justify="space-between" wrap="nowrap">
+      <Group gap="xs" wrap="nowrap" miw={0}>
         <ActionIcon
           variant="subtle"
           color="gray"
@@ -27,9 +28,10 @@ export function Header({ sidebarOpened, onToggleSidebar }: HeaderProps) {
         >
           <IconMenu2 size={20} />
         </ActionIcon>
-        <Title order={2} size="h4" fz={{ base: '1rem', sm: 'h4' }}>
-          UI Automation Playground
-        </Title>
+        <Box className="site-title">
+          <Title order={2}>UI Automation Playground</Title>
+          <Text c="dimmed">A practice website for UI test automation</Text>
+        </Box>
       </Group>
       <Group gap="xs" wrap="nowrap" flex="none">
         <Button
