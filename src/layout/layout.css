@@ -6,8 +6,9 @@ html {
   scroll-padding-bottom: 1rem;
 }
 
-/* On a phone the description goes under the site name, and at 320 px it may take two lines. The
-   header is only 60 px high, so the text is small and its lines are tight to fit all of that. */
+/* On a phone the description goes under the site name, and on narrow phones (up to about 375 px) it
+   may take two lines. The header is only 60 px high, so the text is small and its lines are tight
+   to fit all of that. */
 .site-title {
   min-width: 0;
 }

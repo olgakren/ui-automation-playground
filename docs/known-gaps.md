@@ -16,6 +16,8 @@ What the owner knows about and accepted as it is. **These are not findings for a
 
 - Focus drops to `body` when a desktop window is narrowed while a menu link has focus.
 - Back with the mobile menu open was checked only by hand.
+- With a wide font (DejaVu Sans, Verdana) the site name and the description both wrap at about 320 to 387 px, and the text leaves the 60 px header by up to about 5 px.
+- The description's dimmed colour has a contrast of 3.32:1 in the light theme and 4.04:1 in the dark one, below the 4.5:1 of WCAG AA. The same dimmed colour is used on other pages too.
 
 ## Dashboard
 
