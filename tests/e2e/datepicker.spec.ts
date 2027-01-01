@@ -35,6 +35,13 @@ async function expectOnlyTodayMarked(page: Page, label: string, today: string) {
   await expect(day(page, label, today)).toHaveAttribute('aria-current', 'date')
   await expect(todayMarks(page, label)).toHaveCount(1)
 }
+// For the eye, today has a border and the other days have none.
+async function expectTodayBorder(page: Page, label: string, today: string, otherDays: string[]) {
+  await expect(day(page, label, today)).toHaveCSS('border-top-style', 'solid')
+  for (const name of otherDays) {
+    await expect(day(page, label, name)).toHaveCSS('border-top-style', 'none')
+  }
+}
 
 // The chosen day (or, in the range picker, the start and end days) is announced with
 // aria-pressed="true"; every other day button carries aria-pressed="false".
@@ -454,20 +461,19 @@ test.describe('Single date', () => {
     await expect(month).toHaveText('March 2026')
   })
 
-  test('after "Next month" twice and "Previous month" once, focus stays on "Previous month"', async ({
-    page,
-  }) => {
+  test('an arrow that stays enabled after its click keeps focus', async ({ page }) => {
     // Paused clock: a focus move that is still to come would go unnoticed on real timers.
+    // Each click is checked on its own. After the last one alone, a page that always moves focus
+    // to the first enabled button would pass: in April that button is "Previous month".
     const label = 'Delivery date'
     await loadWithPausedClock(page)
     await openPaused(page, label)
     for (const name of ['Next month', 'Next month', 'Previous month']) {
       await control(page, label, name).click()
+      await page.clock.runFor(TRANSITION_WAIT)
+      await expect(control(page, label, name)).toBeFocused()
     }
-    await page.clock.runFor(TRANSITION_WAIT)
-
     await expect(control(page, label, 'Choose month')).toHaveText('April 2026')
-    await expect(control(page, label, 'Previous month')).toBeFocused()
   })
 
   test('after "Previous year" disables itself, focus is on "Choose year" and Escape closes the calendar', async ({
@@ -850,6 +856,13 @@ test.describe('today', () => {
       await expectOnlyTodayMarked(page, label, '9 March 2026')
     })
 
+    test(`${label}: today has a visible border and the days next to it have none`, async ({
+      page,
+    }) => {
+      await open(page, label)
+      await expectTodayBorder(page, label, '9 March 2026', ['8 March 2026', '10 March 2026'])
+    })
+
     test(`${label}: reopening the calendar puts focus on the chosen day`, async ({ page }) => {
       await open(page, label)
       await day(page, label, '12 March 2026').click()
@@ -902,6 +915,7 @@ test.describe('page left open past midnight', () => {
       for (const name of allowed) await expect(day(page, label, name)).toBeEnabled()
       for (const name of notAllowed) await expect(day(page, label, name)).toBeDisabled()
       await expectOnlyTodayMarked(page, label, '10 March 2026')
+      await expectTodayBorder(page, label, '10 March 2026', ['9 March 2026'])
       await expect(
         page.getByText('Appointments are available from Mar 11, 2026 to Mar 24, 2026.'),
       ).toBeVisible()
@@ -919,6 +933,7 @@ test.describe('page left open past midnight', () => {
 
       await expectStaysOpen(page, label)
       await expectOnlyTodayMarked(page, label, '9 March 2026')
+      await expectTodayBorder(page, label, '9 March 2026', ['10 March 2026'])
       // The first allowed day is still the old one.
       const first = label === 'Appointment date' ? '10 March 2026' : '9 March 2026'
       await expect(day(page, label, first)).toBeEnabled()
