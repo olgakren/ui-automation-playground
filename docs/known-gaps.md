@@ -25,6 +25,12 @@ What the owner knows about and accepted as it is. **These are not findings for a
 - A background tab gets fewer events: browsers slow its timers down, and the page doesn't catch up.
 - Touch is not tested.
 
+## Datepicker
+
+- No test would notice a switch from our own mark on today back to Mantine's `highlightToday`.
+- Holding Enter on an arrow that becomes disabled carries on into "Choose month" and further, and could end up picking a day.
+- When today is the last day of a month and the next month starts on a Monday (for example 28 February 2027), today is not in the "Appointment date" grid, so it is not marked there.
+
 ## Window
 
 - Raising a window by a click on something that takes no focus, such as the disabled "Send", is not tested.
