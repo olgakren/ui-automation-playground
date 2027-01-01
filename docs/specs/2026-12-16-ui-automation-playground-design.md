@@ -209,6 +209,8 @@ So the build's warning about chunks larger than 500 kB is expected.
 
 **Parallel agent work: dropped.** This goal from section 2 was tried in phase 2, then replaced by one task at a time, because approving several sessions at once was unmanageable. This is a conclusion, not unfinished work.
 
+**Datepicker follows the real date (2027-01-01).** Its calendars opened on March 2026, which had become the past and looked unnatural. Now they open on the current month, and the limits are counted from today, as on live sites. No page keeps a fixed month. Tests freeze the date with `page.clock`.
+
 ## 16. Backlog
 
 Optional ideas. None of them blocks completion (section 14).

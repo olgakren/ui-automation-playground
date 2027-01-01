@@ -117,7 +117,7 @@ export default function CalendarPage() {
 
       {/* PLAYGROUND-CHALLENGE: the calendars open on the real current month: trains controlling
           the date with page.clock.setFixedTime before goto.
-          Page design: the Datepicker page covers the fixed-month case. */}
+          Page design: real calendars start on the current month. */}
       {/* PLAYGROUND-CHALLENGE: two calendars with the same day names on one page: trains scoping
           to getByRole('region', { name }).
           Page design: real pages often show several calendars at once. */}

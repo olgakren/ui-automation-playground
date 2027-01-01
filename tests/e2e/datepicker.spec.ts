@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Every test stays in March 2026, the month every calendar opens on. Nothing here depends on
-// today's date: no test uses the real current month or Mantine's [data-today] marker.
+// The page follows the real date: the month each calendar opens on, the days that can be picked
+// and the mark on today all come from it. So every test fixes today before the page loads, by
+// default to 9 March 2026. Tests about another day load the page again with loadOn.
+const TODAY = '2026-03-09T10:00:00'
 
 // Each section is a region named after its h2 and has a status line with the same name.
 // The input is a button named after its label; its text is the chosen value.
@@ -22,6 +24,18 @@ const calendar = (page: Page, label: string) =>
 const day = (page: Page, label: string, name: string) =>
   calendar(page, label).getByRole('button', { name, exact: true })
 
+// Everything else in an open calendar: the arrows, "Choose month" (its text is the shown month),
+// "Choose year". In the year view the same header buttons are named after years.
+const control = day
+
+// CSS: getByRole has no filter for aria-current, and this one must also see hidden days.
+const todayMarks = (page: Page, label: string) =>
+  calendar(page, label).locator('[aria-current="date"]')
+async function expectOnlyTodayMarked(page: Page, label: string, today: string) {
+  await expect(day(page, label, today)).toHaveAttribute('aria-current', 'date')
+  await expect(todayMarks(page, label)).toHaveCount(1)
+}
+
 // The chosen day (or, in the range picker, the start and end days) is announced with
 // aria-pressed="true"; every other day button carries aria-pressed="false".
 const pressedDays = (page: Page, label: string) =>
@@ -37,21 +51,37 @@ async function open(page: Page, label: string) {
   await expect(calendar(page, label)).toBeVisible()
 }
 
-// Most tests run on the real clock. The checks that a calendar stays open, that Escape does
+// The focus moves into an open calendar a moment after it is shown. A test about a later focus
+// move waits for that first, so that the first move can't be taken for the later one.
+async function openWithFocusInside(page: Page, label: string) {
+  await open(page, label)
+  // CSS: any button inside will do; which one gets the focus has its own tests.
+  await expect(calendar(page, label).locator(':focus')).toHaveCount(1)
+}
+
+// setFixedTime only decides which day is today and leaves timers running.
+async function loadOn(page: Page, now: string) {
+  await page.clock.setFixedTime(new Date(now))
+  await page.goto('forms/datepicker')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Datepicker')
+}
+
+// Most tests run on real timers. The checks that a calendar stays open, that Escape does
 // nothing or that a key is no hidden shortcut run on a paused one (rule 8, "Timed checks" in
-// test-writer.md): on the real clock, a calendar that is already closing still counts as visible,
+// test-writer.md): on real timers, a calendar that is already closing still counts as visible,
 // and a month or focus change that is still to come goes unnoticed. They call loadWithPausedClock
 // first; those that need the calendar fully open then use openPaused instead of open.
-const T = new Date('2026-12-22T10:00:00').getTime()
+const T = new Date(TODAY).getTime()
 // The page shows no delay or duration, so each step advances the rule 8 minimum.
 const TRANSITION_WAIT = 1000
 
-// The top-level beforeEach has already loaded the page on the real clock. This loads it again
-// with a fake clock, paused, so the calendar's timers and transitions move only on runFor.
-async function loadWithPausedClock(page: Page) {
-  await page.clock.install({ time: T })
+// The top-level beforeEach has already loaded the page on real timers. This loads it again with a
+// fake clock, paused a minute after `time`, so the calendar's timers and transitions, and the
+// date, move only on runFor.
+async function loadWithPausedClock(page: Page, time = T) {
+  await page.clock.install({ time })
   await page.goto('forms/datepicker')
-  await page.clock.pauseAt(T + 60_000)
+  await page.clock.pauseAt(time + 60_000)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Datepicker')
 }
 
@@ -83,8 +113,7 @@ async function expectClosesPaused(page: Page, label: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('forms/datepicker')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Datepicker')
+  await loadOn(page, TODAY)
 })
 
 test.describe('page', () => {
@@ -200,10 +229,10 @@ test.describe('page', () => {
         .getByRole('button', { name: 'Choose month' })
         .click({ trial: true })
       await expectSectionNotScrolled(page, 'Date with min/max')
-      await day(page, 'Appointment date', '25 March 2026').click({ trial: true })
+      await day(page, 'Appointment date', '23 March 2026').click({ trial: true })
       await expectSectionNotScrolled(page, 'Date with min/max')
-      await day(page, 'Appointment date', '25 March 2026').click()
-      await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 25, 2026')
+      await day(page, 'Appointment date', '23 March 2026').click()
+      await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 23, 2026')
     })
   }
 
@@ -327,15 +356,6 @@ test.describe('Single date', () => {
     await expect(input(page, 'Delivery date')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  test('the calendar still opens on March 2026 when today is in another year', async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2031-08-15T10:00:00'))
-    await page.reload()
-    await open(page, 'Delivery date')
-    await expect(
-      calendar(page, 'Delivery date').getByRole('button', { name: 'Choose month' }),
-    ).toHaveText('March 2026')
-  })
-
   test('picking a day closes the calendar and shows the date in the input and the status', async ({
     page,
   }) => {
@@ -375,11 +395,11 @@ test.describe('Single date', () => {
     await open(page, 'Delivery date')
     await day(page, 'Delivery date', '12 March 2026').click()
     await open(page, 'Delivery date')
-    await day(page, 'Delivery date', '3 March 2026').click()
-    await expect(status(page, 'Single date')).toHaveText('Selected: Mar 3, 2026')
+    await day(page, 'Delivery date', '18 March 2026').click()
+    await expect(status(page, 'Single date')).toHaveText('Selected: Mar 18, 2026')
 
     await open(page, 'Delivery date')
-    await expect(pressedDays(page, 'Delivery date')).toHaveText(['3'])
+    await expect(pressedDays(page, 'Delivery date')).toHaveText(['18'])
     await expectNotPressed(page, 'Delivery date', '12 March 2026')
   })
 
@@ -407,9 +427,10 @@ test.describe('Single date', () => {
   }) => {
     await open(page, 'Delivery date')
     // Documented challenge: Escape closes the calendar only once focus is inside it. Pressed
-    // while focus is still on the input, it does nothing. Wait for the focus trap first.
+    // while focus is still on the input, it does nothing. Wait for the focus trap first. It
+    // lands on the month title, because "Previous month" is disabled in the current month.
     await expect(
-      calendar(page, 'Delivery date').getByRole('button', { name: 'Previous month' }),
+      calendar(page, 'Delivery date').getByRole('button', { name: 'Choose month' }),
     ).toBeFocused()
     await page.keyboard.press('Escape')
 
@@ -425,9 +446,61 @@ test.describe('Single date', () => {
 
     await dialog.getByRole('button', { name: 'Next month' }).click()
     await expect(month).toHaveText('April 2026')
+    await dialog.getByRole('button', { name: 'Next month' }).click()
+    await expect(month).toHaveText('May 2026')
     await dialog.getByRole('button', { name: 'Previous month' }).click()
+    await expect(month).toHaveText('April 2026')
     await dialog.getByRole('button', { name: 'Previous month' }).click()
-    await expect(month).toHaveText('February 2026')
+    await expect(month).toHaveText('March 2026')
+  })
+
+  test('after "Next month" twice and "Previous month" once, focus stays on "Previous month"', async ({
+    page,
+  }) => {
+    // Paused clock: a focus move that is still to come would go unnoticed on real timers.
+    const label = 'Delivery date'
+    await loadWithPausedClock(page)
+    await openPaused(page, label)
+    for (const name of ['Next month', 'Next month', 'Previous month']) {
+      await control(page, label, name).click()
+    }
+    await page.clock.runFor(TRANSITION_WAIT)
+
+    await expect(control(page, label, 'Choose month')).toHaveText('April 2026')
+    await expect(control(page, label, 'Previous month')).toBeFocused()
+  })
+
+  test('after "Previous year" disables itself, focus is on "Choose year" and Escape closes the calendar', async ({
+    page,
+  }) => {
+    const label = 'Delivery date'
+    await openWithFocusInside(page, label)
+    await control(page, label, 'Choose month').click()
+    await control(page, label, 'Next year').click()
+    await expect(control(page, label, 'Choose year')).toHaveText('2027')
+    await control(page, label, 'Previous year').click()
+
+    await expect(control(page, label, 'Choose year')).toHaveText('2026')
+    await expect(control(page, label, 'Choose year')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(calendar(page, label)).toBeHidden()
+  })
+
+  test('after "Previous decade" disables itself, focus is on "Next decade" and Escape closes the calendar', async ({
+    page,
+  }) => {
+    const label = 'Delivery date'
+    await openWithFocusInside(page, label)
+    await control(page, label, 'Choose month').click()
+    await control(page, label, 'Choose year').click()
+    await control(page, label, 'Next decade').click()
+    await expect(control(page, label, '2031')).toBeVisible()
+    await control(page, label, 'Previous decade').click()
+
+    await expect(control(page, label, '2026')).toBeVisible()
+    await expect(control(page, label, 'Next decade')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(calendar(page, label)).toBeHidden()
   })
 
   test('picking a date in one section does not change the others', async ({ page }) => {
@@ -542,9 +615,10 @@ test.describe('Date range', () => {
   test('Escape closes the calendar once focus has moved into it', async ({ page }) => {
     await open(page, 'Trip dates')
     // Documented challenge: Escape closes the calendar only once focus is inside it.
-    // Wait for the focus trap first.
+    // Wait for the focus trap first. It lands on the month title, because "Previous month" is
+    // disabled in the current month.
     await expect(
-      calendar(page, 'Trip dates').getByRole('button', { name: 'Previous month' }),
+      calendar(page, 'Trip dates').getByRole('button', { name: 'Choose month' }),
     ).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(calendar(page, 'Trip dates')).toBeHidden()
@@ -552,19 +626,17 @@ test.describe('Date range', () => {
 })
 
 test.describe('Date with min/max', () => {
-  test('days before Mar 10 and after Mar 25, 2026 are disabled; the edges are enabled', async ({
-    page,
-  }) => {
+  test('only the 14 days from tomorrow can be picked', async ({ page }) => {
     await open(page, 'Appointment date')
     const label = 'Appointment date'
 
     for (const name of ['28 February 2026', '1 March 2026', '9 March 2026']) {
       await expect(day(page, label, name)).toBeDisabled()
     }
-    for (const name of ['10 March 2026', '17 March 2026', '25 March 2026']) {
+    for (const name of ['10 March 2026', '17 March 2026', '23 March 2026']) {
       await expect(day(page, label, name)).toBeEnabled()
     }
-    for (const name of ['26 March 2026', '31 March 2026', '1 April 2026']) {
+    for (const name of ['24 March 2026', '31 March 2026', '1 April 2026']) {
       await expect(day(page, label, name)).toBeDisabled()
     }
   })
@@ -602,8 +674,8 @@ test.describe('Date with min/max', () => {
     await dialog.getByRole('button', { name: 'Mar', exact: true }).click()
 
     await expect(dialog.getByRole('button', { name: 'Choose month' })).toHaveText('March 2026')
-    await day(page, 'Appointment date', '25 March 2026').click()
-    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 25, 2026')
+    await day(page, 'Appointment date', '23 March 2026').click()
+    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 23, 2026')
   })
 
   test('picking the first and the last allowed day works', async ({ page }) => {
@@ -612,9 +684,9 @@ test.describe('Date with min/max', () => {
     await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 10, 2026')
 
     await open(page, 'Appointment date')
-    await day(page, 'Appointment date', '25 March 2026').click()
-    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 25, 2026')
-    await expect(input(page, 'Appointment date')).toHaveText('Mar 25, 2026')
+    await day(page, 'Appointment date', '23 March 2026').click()
+    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 23, 2026')
+    await expect(input(page, 'Appointment date')).toHaveText('Mar 23, 2026')
   })
 
   test('the clear button empties the chosen appointment', async ({ page }) => {
@@ -643,7 +715,7 @@ test.describe('Date with min/max', () => {
     await expect(pressedDays(page, 'Appointment date')).toHaveCount(1)
     await expectNotPressed(page, 'Appointment date', '16 March 2026')
     await expectNotPressed(page, 'Appointment date', '9 March 2026')
-    await expectNotPressed(page, 'Appointment date', '26 March 2026')
+    await expectNotPressed(page, 'Appointment date', '24 March 2026')
   })
 
   test('Escape closes the calendar once focus has moved into it', async ({ page }) => {
@@ -656,4 +728,254 @@ test.describe('Date with min/max', () => {
     await page.keyboard.press('Escape')
     await expect(calendar(page, 'Appointment date')).toBeHidden()
   })
+
+  // Every limit comes from today, so the days around the end of a month and of a year matter.
+  for (const c of [
+    {
+      name: 'the window ends on the last day of the month',
+      now: '2026-03-17T10:00:00',
+      text: 'Appointments are available from Mar 18, 2026 to Mar 31, 2026.',
+      month: 'March 2026',
+      allowed: ['18 March 2026', '31 March 2026'],
+      notAllowed: ['17 March 2026', '1 April 2026'],
+      nextMonth: false,
+    },
+    {
+      name: 'the window ends on the first day of the next month',
+      now: '2026-03-18T10:00:00',
+      text: 'Appointments are available from Mar 19, 2026 to Apr 1, 2026.',
+      month: 'March 2026',
+      allowed: ['19 March 2026', '1 April 2026'],
+      notAllowed: ['18 March 2026', '2 April 2026'],
+      nextMonth: true,
+    },
+    {
+      name: 'on the last day of a year the calendar opens on January',
+      now: '2026-12-31T10:00:00',
+      text: 'Appointments are available from Jan 1, 2027 to Jan 14, 2027.',
+      month: 'January 2027',
+      allowed: ['1 January 2027', '14 January 2027'],
+      notAllowed: ['31 December 2026', '15 January 2027'],
+      nextMonth: false,
+    },
+  ]) {
+    test(`today is ${c.now.slice(0, 10)}: ${c.name}`, async ({ page }) => {
+      const label = 'Appointment date'
+      await loadOn(page, c.now)
+      await expect(page.getByText(c.text, { exact: true })).toBeVisible()
+
+      await open(page, label)
+      await expect(control(page, label, 'Choose month')).toHaveText(c.month)
+      for (const name of c.allowed) await expect(day(page, label, name)).toBeEnabled()
+      for (const name of c.notAllowed) await expect(day(page, label, name)).toBeDisabled()
+      await expect(control(page, label, 'Previous month')).toBeDisabled()
+      await expect(control(page, label, 'Next month')).toBeEnabled({ enabled: c.nextMonth })
+    })
+  }
+
+  test('a window that crosses into the next month lets the user go there and no further', async ({
+    page,
+  }) => {
+    const label = 'Appointment date'
+    await loadOn(page, '2026-03-25T10:00:00')
+    await openWithFocusInside(page, label)
+    await control(page, label, 'Next month').click()
+
+    await expect(control(page, label, 'Choose month')).toHaveText('April 2026')
+    await expect(control(page, label, 'Next month')).toBeDisabled()
+    await expect(control(page, label, 'Previous month')).toBeFocused()
+    await expect(day(page, label, '9 April 2026')).toBeDisabled()
+    await day(page, label, '8 April 2026').click()
+    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Apr 8, 2026')
+  })
+
+  test('the user can go back from the next month to the first one and no further', async ({
+    page,
+  }) => {
+    const label = 'Appointment date'
+    await loadOn(page, '2026-03-25T10:00:00')
+    await openWithFocusInside(page, label)
+    await control(page, label, 'Next month').click()
+    await expect(control(page, label, 'Choose month')).toHaveText('April 2026')
+    await control(page, label, 'Previous month').click()
+
+    await expect(control(page, label, 'Choose month')).toHaveText('March 2026')
+    await expect(control(page, label, 'Previous month')).toBeDisabled()
+    await expect(control(page, label, 'Choose month')).toBeFocused()
+  })
+})
+
+test.describe('today', () => {
+  for (const label of ['Delivery date', 'Trip dates']) {
+    for (const { now, month, yesterday, today } of [
+      { now: TODAY, month: 'March 2026', yesterday: '8 March 2026', today: '9 March 2026' },
+      {
+        now: '2031-08-15T10:00:00',
+        month: 'August 2031',
+        yesterday: '14 August 2031',
+        today: '15 August 2031',
+      },
+    ]) {
+      test(`${label}: opens on the current month and allows no past days: ${month}`, async ({
+        page,
+      }) => {
+        await loadOn(page, now)
+        await open(page, label)
+        await expect(control(page, label, 'Choose month')).toHaveText(month)
+        await expect(day(page, label, yesterday)).toBeDisabled()
+        await expect(day(page, label, today)).toBeEnabled()
+        await expect(control(page, label, 'Previous month')).toBeDisabled()
+        await expect(control(page, label, 'Next month')).toBeEnabled()
+      })
+    }
+
+    test(`${label}: after "Previous month" disables itself, focus is on "Choose month" and Escape closes the calendar`, async ({
+      page,
+    }) => {
+      await openWithFocusInside(page, label)
+      await control(page, label, 'Next month').click()
+      await expect(control(page, label, 'Choose month')).toHaveText('April 2026')
+      await control(page, label, 'Previous month').click()
+
+      await expect(control(page, label, 'Choose month')).toHaveText('March 2026')
+      await expect(control(page, label, 'Choose month')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(calendar(page, label)).toBeHidden()
+    })
+  }
+
+  for (const label of Object.keys(sectionOf)) {
+    test(`${label}: today, and no other day, is marked as the current date`, async ({ page }) => {
+      await open(page, label)
+      await expectOnlyTodayMarked(page, label, '9 March 2026')
+    })
+
+    test(`${label}: reopening the calendar puts focus on the chosen day`, async ({ page }) => {
+      await open(page, label)
+      await day(page, label, '12 March 2026').click()
+      // A range needs a second day; the calendar closes after it.
+      if (label === 'Trip dates') await day(page, label, '20 March 2026').click()
+      await expect(calendar(page, label)).toBeHidden()
+
+      await open(page, label)
+      await expect(day(page, label, '12 March 2026')).toBeFocused()
+    })
+  }
+
+  test('Appointment date: today is marked also when it shows in the grid of the next month', async ({
+    page,
+  }) => {
+    const label = 'Appointment date'
+    await loadOn(page, '2026-03-30T10:00:00')
+    await open(page, label)
+    await control(page, label, 'Next month').click()
+    await expect(control(page, label, 'Choose month')).toHaveText('April 2026')
+    await expect(day(page, label, '30 March 2026')).toBeDisabled()
+    await expectOnlyTodayMarked(page, label, '30 March 2026')
+  })
+})
+
+// The page reads the date again when an input is clicked, not by itself.
+test.describe('page left open past midnight', () => {
+  const beforeMidnight = '2026-03-09T23:59:00'
+  const afterMidnight = '2026-03-10T00:01:00'
+
+  for (const { label, allowed, notAllowed } of [
+    { label: 'Delivery date', allowed: ['10 March 2026'], notAllowed: ['9 March 2026'] },
+    { label: 'Trip dates', allowed: ['10 March 2026'], notAllowed: ['9 March 2026'] },
+    {
+      label: 'Appointment date',
+      allowed: ['11 March 2026', '24 March 2026'],
+      notAllowed: ['10 March 2026', '25 March 2026'],
+    },
+  ]) {
+    test(`${label}: a click on the input moves the limits, the mark and the appointment text to the new day`, async ({
+      page,
+    }) => {
+      await loadOn(page, beforeMidnight)
+      await expect(
+        page.getByText('Appointments are available from Mar 10, 2026 to Mar 23, 2026.'),
+      ).toBeVisible()
+      await page.clock.setFixedTime(new Date(afterMidnight))
+
+      await open(page, label)
+      for (const name of allowed) await expect(day(page, label, name)).toBeEnabled()
+      for (const name of notAllowed) await expect(day(page, label, name)).toBeDisabled()
+      await expectOnlyTodayMarked(page, label, '10 March 2026')
+      await expect(
+        page.getByText('Appointments are available from Mar 11, 2026 to Mar 24, 2026.'),
+      ).toBeVisible()
+    })
+
+    test(`${label}: a calendar that is already open does not change`, async ({ page }) => {
+      // Paused clock, so that midnight passes on the page's own timers too. The page is loaded
+      // at 23:58 and paused at 23:59.
+      await loadWithPausedClock(page, new Date('2026-03-09T23:58:00').getTime())
+      await openPaused(page, label)
+      await expectOnlyTodayMarked(page, label, '9 March 2026')
+      await page.clock.runFor(120_000)
+      // Proves that for the page it is the next day now.
+      expect(await page.evaluate(() => new Date().getDate())).toBe(10)
+
+      await expectStaysOpen(page, label)
+      await expectOnlyTodayMarked(page, label, '9 March 2026')
+      // The first allowed day is still the old one.
+      const first = label === 'Appointment date' ? '10 March 2026' : '9 March 2026'
+      await expect(day(page, label, first)).toBeEnabled()
+    })
+  }
+
+  test('a chosen appointment stays chosen when its day is no longer allowed', async ({ page }) => {
+    const label = 'Appointment date'
+    await loadOn(page, '2026-03-30T10:00:00')
+    await open(page, label)
+    await day(page, label, '31 March 2026').click()
+    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 31, 2026')
+    await expect(calendar(page, label)).toBeHidden()
+    await page.clock.setFixedTime(new Date('2026-03-31T00:01:00'))
+
+    await open(page, label)
+    await expect(day(page, label, '31 March 2026')).toBeDisabled()
+    await expect(day(page, label, '31 March 2026')).toHaveAttribute('aria-pressed', 'true')
+    await expect(status(page, 'Date with min/max')).toHaveText('Selected: Mar 31, 2026')
+  })
+
+  // A disabled day can't take the focus, and without focus inside, Escape would not close the
+  // calendar.
+  for (const { label, now, next, picks } of [
+    {
+      label: 'Delivery date',
+      now: beforeMidnight,
+      next: afterMidnight,
+      picks: ['9 March 2026'],
+    },
+    {
+      label: 'Trip dates',
+      now: beforeMidnight,
+      next: afterMidnight,
+      picks: ['9 March 2026', '12 March 2026'],
+    },
+    {
+      label: 'Appointment date',
+      now: '2026-03-30T23:59:00',
+      next: '2026-03-31T00:01:00',
+      picks: ['31 March 2026'],
+    },
+  ]) {
+    test(`${label}: when the chosen day is no longer allowed, focus goes to "Choose month" and Escape closes the calendar`, async ({
+      page,
+    }) => {
+      await loadOn(page, now)
+      await open(page, label)
+      for (const name of picks) await day(page, label, name).click()
+      await expect(calendar(page, label)).toBeHidden()
+      await page.clock.setFixedTime(new Date(next))
+
+      await open(page, label)
+      await expect(day(page, label, picks[0])).toBeDisabled()
+      await expect(control(page, label, 'Choose month')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(calendar(page, label)).toBeHidden()
+    })
+  }
 })
