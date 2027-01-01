@@ -9,14 +9,17 @@ import dayjs from 'dayjs'
 import { useId, useState, type ReactNode } from 'react'
 
 /*
- * Nothing on this page reads the current date. Every picker opens on March 2026 and
- * min/max are fixed strings, so tests written today still pass next year.
+ * The page follows the real date, like a live site. "Delivery date" and "Trip dates" allow
+ * today and later, "Appointment date" a window that starts tomorrow. No picker sets a
+ * defaultDate: Mantine then opens on today, or on minDate if that is later, or on the month
+ * of the date already chosen.
  */
 
-/** Month every calendar opens on, so tests never depend on the real today. */
-const START_MONTH = '2026-03-01'
-const MIN_APPOINTMENT = '2026-03-10'
-const MAX_APPOINTMENT = '2026-03-25'
+/** Appointments are possible for this many days, the first one being tomorrow. */
+const APPOINTMENT_DAYS = 14
+
+/** Format of the dates kept in state, the same as Mantine's own values. */
+const DATE_FORMAT = 'YYYY-MM-DD'
 
 /** Short format used both in the inputs and in the status lines. */
 const DISPLAY_FORMAT = 'MMM D, YYYY'
@@ -55,6 +58,15 @@ const CALENDAR_WITHOUT_SHORTCUTS = createTheme({
   },
 })
 
+/** Today as a local date. toISOString would give the UTC one, which can be a day off. */
+function readToday(): string {
+  return dayjs().format(DATE_FORMAT)
+}
+
+function addDays(date: string, days: number): string {
+  return dayjs(date).add(days, 'day').format(DATE_FORMAT)
+}
+
 /** Formats a YYYY-MM-DD string. dayjs parses it as a local date, so no time-zone shift. */
 function formatDate(value: string): string {
   return dayjs(value).format(DISPLAY_FORMAT)
@@ -64,16 +76,46 @@ function singleStatus(value: string | null): string {
   return value ? `Selected: ${formatDate(value)}` : 'Nothing selected'
 }
 
-function isSameDay(date: string, value: string | null): boolean {
-  return value !== null && dayjs(date).isSame(value, 'day')
+/**
+ * Mantine marks the selected day and today only with data attributes. aria-pressed and
+ * aria-current expose them to assistive tech and to tests: toHaveAttribute('aria-pressed',
+ * 'true'), toHaveAttribute('aria-current', 'date').
+ */
+function dayPropsFor(today: string, minDate: string, ...selected: (string | null)[]) {
+  return (date: string) => ({
+    'aria-pressed': selected.includes(date),
+    'aria-current': date === today ? ('date' as const) : undefined,
+    // The visible mark. Mantine's own one reads the clock on every render, so in a calendar left
+    // open past midnight it would leave the day that has aria-current. Set per day instead, and
+    // not with highlightToday on the picker.
+    highlightToday: date === today,
+    ...(date === today && { 'data-today': true }),
+    // A date chosen before midnight can now be too early, so its day is disabled. Mantine would
+    // still try to focus it on open, which fails and leaves focus on the input. Without the
+    // attribute, focus goes to the first enabled button.
+    ...(date < minDate && { 'data-autofocus': undefined }),
+  })
 }
 
 /**
- * Mantine marks the selected day only with data-selected. aria-pressed exposes it to
- * assistive tech and to tests: toHaveAttribute('aria-pressed', 'true').
+ * Keeps focus inside the open calendar. An arrow (month, year or decade) that becomes disabled
+ * by its own click loses focus to the body, and then Escape no longer closes the calendar.
+ * Runs on onDateChange, which covers all the arrows, before React has updated the buttons. The
+ * microtask runs after that update. A timer would not run while a test pauses the clock.
  */
-function pressedFor(...selected: (string | null)[]) {
-  return (date: string) => ({ 'aria-pressed': selected.some((value) => isSameDay(date, value)) })
+function keepFocusInCalendar() {
+  const clicked = document.activeElement
+  const calendar = clicked?.closest('[data-calendar]')
+  if (!(clicked instanceof HTMLButtonElement) || !calendar) return
+  queueMicrotask(() => {
+    const focused = document.activeElement
+    // Browsers differ in when a disabled button loses focus, so it may still have it here.
+    const focusIsLost = clicked.disabled && (focused === clicked || focused === document.body)
+    if (!focusIsLost) return
+    calendar
+      .querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?.focus({ preventScroll: true })
+  })
 }
 
 function rangeStatus([start, end]: DatesRangeValue<string>): string {
@@ -125,6 +167,13 @@ function PickerCard({
 }
 
 export default function DatepickerPage() {
+  // Read again on every click on an input, so a page left open past midnight moves to the new
+  // day. Mantine calls onClick before it opens the calendar. A date already chosen stays chosen.
+  const [today, setToday] = useState(readToday)
+  const refreshToday = () => setToday(readToday())
+  const firstAppointment = addDays(today, 1)
+  const lastAppointment = addDays(today, APPOINTMENT_DAYS)
+
   const [deliveryDate, setDeliveryDate] = useState<string | null>(null)
   const [tripDates, setTripDates] = useState<DatesRangeValue<string>>([null, null])
   const [appointmentDate, setAppointmentDate] = useState<string | null>(null)
@@ -135,8 +184,12 @@ export default function DatepickerPage() {
         <Title order={1}>Datepicker</Title>
         <Text>
           Pick a single date, a date range, and a date limited to a window. Every calendar opens on
-          March 2026.
+          the current month.
         </Text>
+
+        {/* PLAYGROUND-CHALLENGE: the calendars, their limits and the appointment text depend on
+          the real date: trains setting the date with page.clock.setFixedTime before goto.
+          Page design: live sites work this way. */}
 
         <PickerCard
           title="Single date"
@@ -146,16 +199,17 @@ export default function DatepickerPage() {
           {/* PLAYGROUND-CHALLENGE: Playwright matches names by substring by default, so "1" also
             matches 10-19, 21 and 31: trains exact full day names such as "12 March 2026".
             Days of the previous and next month are shown on purpose, as page design: real
-            calendars show them, they can be picked ("1 April 2026" from the March grid), and
-            they make the repeated numbers visible. */}
+            calendars show them, those within the limits can be picked ("1 April 2026" from the
+            March 2026 grid), and they make the repeated numbers visible. */}
           {/* PLAYGROUND-CHALLENGE: once a date is picked, the input button "Delivery date" and
             the "Clear delivery date" button both match name "Delivery date" by substring:
             trains exact: true (strict mode violation otherwise). Same on the other pickers. */}
           {/* PLAYGROUND-CHALLENGE: Escape closes the calendar only when focus is inside it.
-            Focus moves into the dropdown a moment after it opens (to "Previous month", or to
-            the selected day if there is one); Escape pressed while focus is still (or again)
-            on the input button does nothing: trains waiting for focus inside the dialog
-            before pressing Escape. Same on all pickers.
+            Focus moves into the dropdown a moment after it opens (to "Choose month",
+            because "Previous month" is disabled, or to the selected day if it is enabled);
+            Escape pressed while focus is still (or again) on the input button does nothing:
+            trains waiting for focus inside the dialog before pressing Escape. Same on all
+            pickers.
             Not fixed (rule 4): Mantine handles Escape only on the dropdown, and the picker
             keeps its open state internal. No prop closes it from the input through Mantine's
             close handler, the one that also clears a half-picked range. Controlling
@@ -167,13 +221,15 @@ export default function DatepickerPage() {
             placeholder="Pick a date"
             value={deliveryDate}
             onChange={setDeliveryDate}
-            defaultDate={START_MONTH}
+            minDate={today}
+            onClick={refreshToday}
+            onDateChange={keepFocusInCalendar}
             valueFormat={DISPLAY_FORMAT}
             ariaLabels={CALENDAR_ARIA_LABELS}
             popoverProps={CALENDAR_IN_CARD}
             clearable
             clearButtonProps={{ 'aria-label': 'Clear delivery date' }}
-            getDayProps={pressedFor(deliveryDate)}
+            getDayProps={dayPropsFor(today, today, deliveryDate)}
           />
         </PickerCard>
 
@@ -196,38 +252,43 @@ export default function DatepickerPage() {
             placeholder="Pick a date range"
             value={tripDates}
             onChange={setTripDates}
-            defaultDate={START_MONTH}
+            minDate={today}
+            onClick={refreshToday}
+            onDateChange={keepFocusInCalendar}
             valueFormat={DISPLAY_FORMAT}
             ariaLabels={CALENDAR_ARIA_LABELS}
             popoverProps={CALENDAR_IN_CARD}
             clearable
             clearButtonProps={{ 'aria-label': 'Clear trip dates' }}
             // Only the start and end days are pressed; days between them are not.
-            getDayProps={pressedFor(...tripDates)}
+            getDayProps={dayPropsFor(today, today, ...tripDates)}
           />
         </PickerCard>
 
         <PickerCard
           title="Date with min/max"
-          description="Appointments are available from Mar 10, 2026 to Mar 25, 2026."
+          description={`Appointments are available from ${formatDate(firstAppointment)} to ${formatDate(lastAppointment)}.`}
           status={singleStatus(appointmentDate)}
         >
-          {/* PLAYGROUND-CHALLENGE: days outside Mar 10-25, 2026 are disabled, and so are the
-            previous and next month buttons: trains asserting disabled state (toBeDisabled). */}
+          {/* PLAYGROUND-CHALLENGE: only the 14 days from tomorrow are enabled. Today is
+            disabled, and so is each month button that would leave the window; "Next month" is
+            enabled only while the window goes on in the next month: trains asserting disabled
+            state (toBeDisabled) and working out the limits from the date the test sets. */}
           <DatePickerInput
             label="Appointment date"
             placeholder="Pick a date"
             value={appointmentDate}
             onChange={setAppointmentDate}
-            defaultDate={START_MONTH}
-            minDate={MIN_APPOINTMENT}
-            maxDate={MAX_APPOINTMENT}
+            minDate={firstAppointment}
+            maxDate={lastAppointment}
+            onClick={refreshToday}
+            onDateChange={keepFocusInCalendar}
             valueFormat={DISPLAY_FORMAT}
             ariaLabels={CALENDAR_ARIA_LABELS}
             popoverProps={CALENDAR_IN_CARD}
             clearable
             clearButtonProps={{ 'aria-label': 'Clear appointment date' }}
-            getDayProps={pressedFor(appointmentDate)}
+            getDayProps={dayPropsFor(today, firstAppointment, appointmentDate)}
           />
         </PickerCard>
       </Stack>
